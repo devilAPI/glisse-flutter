@@ -695,6 +695,56 @@ void main() {
     });
   });
 
+  group('copying only what glass reads', () {
+    // On the web each copy is read back from the GPU, and the backdrop rests
+    // four times as long as a copy took before taking the next. A copy of a
+    // whole page for one small lens kept that lens on a copy seconds old,
+    // showing what used to be under it after a scroll.
+    Widget page(Offset at) => MaterialApp(
+      home: GlassTheme(
+        data: GlassThemeData.light(),
+        child: GlassBackdrop(
+          background: const ColoredBox(color: Color(0xFF3366FF)),
+          child: Stack(children: [Positioned(left: at.dx, top: at.dy, child: const Glass(width: 80, height: 60))]),
+        ),
+      ),
+    );
+
+    Rect glassIn(WidgetTester tester, GlassBackdropController backdrop) {
+      final glass = tester.renderObject<RenderBox>(find.byType(LiquidGlassBox));
+      return MatrixUtils.transformRect(glass.getTransformTo(backdrop.renderBox), Offset.zero & glass.size);
+    }
+
+    testWidgets('one small glass gets a small copy that covers it, and follows it', (tester) async {
+      GlassBackdropController.debugCopyRegionsOverride = true;
+      addTearDown(() => GlassBackdropController.debugCopyRegionsOverride = null);
+      await setUpGlass(tester, size: const Size(800, 600));
+      await tester.pumpWidget(page(const Offset(40, 40)));
+      await settle(tester);
+      final backdrop = GlassBackdrop.maybeOf(tester.element(find.byType(Glass)))!;
+      expect(backdrop.image, isNotNull);
+      expect(backdrop.imageRect.width, lessThan(800), reason: 'not the whole page');
+      expect(backdrop.imageRect.height, lessThan(600), reason: 'not the whole page');
+      expect(backdrop.imageRect.contains(glassIn(tester, backdrop).topLeft), isTrue);
+      expect(backdrop.imageRect.contains(glassIn(tester, backdrop).bottomRight), isTrue);
+
+      // Moved off the copy without the background changing, it asks for another.
+      await tester.pumpWidget(page(const Offset(600, 480)));
+      await settle(tester);
+      final rect = glassIn(tester, backdrop);
+      expect(backdrop.imageRect.contains(rect.topLeft), isTrue, reason: '${backdrop.imageRect} covers $rect');
+      expect(backdrop.imageRect.contains(rect.bottomRight), isTrue, reason: '${backdrop.imageRect} covers $rect');
+    });
+
+    testWidgets('off the web the copy stays whole', (tester) async {
+      await setUpGlass(tester, size: const Size(800, 600));
+      await tester.pumpWidget(page(const Offset(40, 40)));
+      await settle(tester);
+      final backdrop = GlassBackdrop.maybeOf(tester.element(find.byType(Glass)))!;
+      expect(backdrop.imageRect, Offset.zero & const Size(800, 600));
+    });
+  });
+
   group('browsers that block reading pixels back', () {
     // Firefox and LibreWolf with privacy.resistFingerprinting: CanvasKit
     // fails inside toImageSync there and breaks every draw after it.

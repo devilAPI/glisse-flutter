@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -133,8 +134,36 @@ class GlassBackdropController extends ChangeNotifier {
   int _users = 0;
   bool _disposed = false;
 
-  /// The latest copy, covering the background's whole box.
+  // Where the copy lies in the background's box, when it covers only part.
+  Rect? _imageRect;
+  // What each glass reading the copy reads, in the background's box, by glass.
+  final Map<Object, Rect? Function()> _readers = {};
+  // Glass reading the copy that doesn't say where: the copy stays whole.
+  int _unplaced = 0;
+
+  /// Whether a copy covers only what its glass reads rather than the whole
+  /// background; null leaves it to the platform.
+  @visibleForTesting
+  static bool? debugCopyRegionsOverride;
+
+  // On the web every copy is read back from the GPU, so the copy's cost
+  // grows with its size, and the backdrop rests four times as long as a
+  // copy took before the next. A whole page copied for one small lens kept
+  // that lens on a copy seconds old, still showing what used to be under it
+  // after a scroll. There a copy covers only what its glass reads.
+  static bool get _copyRegions => debugCopyRegionsOverride ?? kIsWeb;
+
+  /// The latest copy, covering [imageRect] of the background's box.
   ui.Image? get image => _enabled && !_disposed ? _image : null;
+
+  /// Where [image] lies in the background's box, in logical px: the whole
+  /// box, or on the web only what the glass over it reads.
+  Rect get imageRect {
+    final rect = _imageRect;
+    if (rect != null) return rect;
+    final box = _render;
+    return box != null && box.hasSize ? Offset.zero & box.size : Rect.zero;
+  }
 
   /// Whether the backdrop that made this is still around. Overlays can
   /// outlive the page whose backdrop they carry.
@@ -183,24 +212,73 @@ class GlassBackdropController extends ChangeNotifier {
   }
 
   /// Glass reading the copy registers, so no copy is taken while none is.
-  void addUser() {
+  ///
+  /// Glass that gives a [reader] (itself) and what it [reads] (in the
+  /// background's box, null when it can't tell) lets the copy cover only
+  /// that, where copies are dear.
+  void addUser({Object? reader, Rect? Function()? reads}) {
     _users++;
+    if (reader != null && reads != null) {
+      _readers[reader] = reads;
+    } else {
+      _unplaced++;
+    }
     if (_users == 1) _render?._requestCapture();
   }
 
-  /// Glass stops reading the copy, undoing one [addUser].
-  void removeUser() => _users = (_users - 1).clamp(0, 1 << 30);
+  /// Glass stops reading the copy, undoing one [addUser] with the same [reader].
+  void removeUser({Object? reader}) {
+    _users = (_users - 1).clamp(0, 1 << 30);
+    if (reader == null || _readers.remove(reader) == null) _unplaced = math.max(0, _unplaced - 1);
+  }
+
+  /// Asks for a new copy if the latest doesn't cover [rect], in the
+  /// background's box, as when glass moves off the part that was copied.
+  void ensureCovers(Rect rect) {
+    final copied = _imageRect;
+    if (copied == null || _image == null) return;
+    final box = _render;
+    final inBox = box != null && box.hasSize ? rect.intersect(Offset.zero & box.size) : rect;
+    if (inBox.isEmpty || copied.expandToInclude(inBox) == copied) return;
+    _render?._requestCapture();
+  }
+
+  // The part of [whole] to copy at [ratio]: what the glass reads, with room
+  // to move, on whole device px; null for all of it.
+  Rect? _regionToCopy(Rect whole, double ratio) {
+    if (!_copyRegions || _unplaced > 0 || _readers.isEmpty) return null;
+    Rect? union;
+    for (final reads in _readers.values) {
+      final rect = reads();
+      if (rect == null) return null;
+      union = union == null ? rect : union.expandToInclude(rect);
+    }
+    // Room for the glass to move a little before it needs another copy.
+    final room = math.max(48.0, union!.longestSide * 0.5);
+    final grown = union.inflate(room).intersect(whole);
+    if (grown.width <= 0 || grown.height <= 0) return null;
+    // Most of the page anyway: copying it all costs little more.
+    if (grown.width * grown.height > whole.width * whole.height * 0.5) return null;
+    final region = Rect.fromLTRB(
+      (grown.left * ratio).floorToDouble() / ratio,
+      (grown.top * ratio).floorToDouble() / ratio,
+      (grown.right * ratio).ceilToDouble() / ratio,
+      (grown.bottom * ratio).ceilToDouble() / ratio,
+    ).intersect(whole);
+    return region.isEmpty ? null : region;
+  }
 
   /// Whether any glass is reading the copy.
   bool get hasUsers => _users > 0;
 
-  void _setImage(ui.Image image, double ratio) {
+  void _setImage(ui.Image image, double ratio, Rect? rect) {
     if (_disposed) {
       image.dispose();
       return;
     }
     final old = _image;
     _image = image;
+    _imageRect = rect;
     _ratio = ratio;
     _frostCost = Duration.zero;
     _clearFrosted();
@@ -339,13 +417,15 @@ class RenderGlassCapture extends RenderProxyBox {
     try {
       _capturing = true;
       final watch = Stopwatch()..start();
-      final image = layer.toImageSync(Offset.zero & size, pixelRatio: _pixelRatio);
+      final whole = Offset.zero & size;
+      final region = _controller._regionToCopy(whole, _pixelRatio);
+      final image = layer.toImageSync(region ?? whole, pixelRatio: _pixelRatio);
       _lastCost = watch.elapsed;
       _sinceCopy
         ..reset()
         ..start();
       _capturing = false;
-      _controller._setImage(image, _pixelRatio);
+      _controller._setImage(image, _pixelRatio, region);
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(

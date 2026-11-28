@@ -281,7 +281,7 @@ class RenderLiquidGlass extends RenderProxyBox {
     if (backdrop == null || !backdrop.isActive) return;
     backdrop.addListener(markNeedsPaint);
     _using = _wantsCopy(_style.mode);
-    if (_using) backdrop.addUser();
+    if (_using) backdrop.addUser(reader: this, reads: _readsInBackdrop);
     _listening = backdrop;
   }
 
@@ -292,10 +292,27 @@ class RenderLiquidGlass extends RenderProxyBox {
     _using = false;
     if (backdrop == null || !backdrop.isActive) return;
     backdrop.removeListener(markNeedsPaint);
-    if (using) backdrop.removeUser();
+    if (using) backdrop.removeUser(reader: this);
   }
 
   void _onShaderReady() => markNeedsPaint();
+
+  // What this glass reads of its backdrop's background, in that box's px:
+  // its own box, and as far round it as its rim bends and its frost spreads.
+  Rect? _readsInBackdrop() {
+    final box = _backdrop?.renderBox;
+    if (!attached || !hasSize || box == null || !box.attached) return null;
+    return _readsThrough(getTransformTo(box));
+  }
+
+  Rect _readsThrough(Matrix4 toBackdrop) {
+    final s = _style;
+    final reach = s.spec.reachOf(size, strengthOverride: s.bend, dark: _dark) * s.amount.clamp(0.0, 1.0);
+    // The rim samples up to half its reach away, the frost about three
+    // deviations, and a magnifier its spot, wherever that is.
+    final margin = reach * 0.5 + _frostOver(LensTexture.image) * 3 + s.magnifyOffset.distance + 2;
+    return MatrixUtils.transformRect(toBackdrop, (Offset.zero & size).inflate(margin));
+  }
 
   // Where the glass was, against what it reads, when it last painted. Glass
   // can move without painting again, as in a scrolling list or a route
@@ -505,7 +522,10 @@ class RenderLiquidGlass extends RenderProxyBox {
     final transform = getTransformTo(box);
     _paintedTransform = transform;
     _watch();
-    final uv = uvFor(imageRect: Offset.zero & box.size, transform: transform, localOffset: offset);
+    // Moved off the part of the background that was copied, it asks for
+    // another, and meanwhile bends the nearest of what was.
+    backdrop.ensureCovers(_readsThrough(transform));
+    final uv = uvFor(imageRect: backdrop.imageRect, transform: transform, localOffset: offset);
     // The backdrop's frosted copy, shared by all glass that frosts as much:
     // one sample a pixel here instead of dozens.
     final frosted = backdrop.frosted(_frostOver(LensTexture.image));
