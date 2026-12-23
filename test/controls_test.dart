@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show SemanticsFlag;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glisse_flutter/glisse_flutter.dart';
 
@@ -96,7 +97,7 @@ void main() {
     await settle(tester);
     expect(group, 'b');
     final semantics = tester.getSemantics(find.byKey(const Key('b')));
-    expect(semantics.flagsCollection.isChecked, isTrue);
+    expect(semantics.hasFlag(SemanticsFlag.isChecked), isTrue);
   });
 
   group('GlassStepper', () {

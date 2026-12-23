@@ -236,8 +236,7 @@ class _Placement {
   final bool fromLeft;
 
   @override
-  bool operator ==(Object other) =>
-      other is _Placement && other.above == above && other.fromLeft == fromLeft;
+  bool operator ==(Object other) => other is _Placement && other.above == above && other.fromLeft == fromLeft;
 
   @override
   int get hashCode => Object.hash(above, fromLeft);

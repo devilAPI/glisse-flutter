@@ -98,11 +98,7 @@ class Glass extends StatelessWidget {
           spec: LensSpec.glass,
           mode: mode,
         );
-    Widget glass = LiquidGlassBox(
-      radius: borderRadius,
-      style: resolvedStyle,
-      child: content,
-    );
+    Widget glass = LiquidGlassBox(radius: borderRadius, style: resolvedStyle, child: content);
     if (width != null || height != null) glass = SizedBox(width: width, height: height, child: glass);
     return glass;
   }

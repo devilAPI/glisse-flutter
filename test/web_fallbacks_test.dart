@@ -32,9 +32,7 @@ List<Widget> gallery() => [
   GlassRating(value: 3.5, allowHalf: true, onChanged: (_) {}),
   const GlassPinField(length: 4),
   const GlassAvatar(initials: 'Ada'),
-  GlassDock(
-    items: [GlassDockItem(icon: const Icon(Icons.public), label: 'Web', onPressed: () {})],
-  ),
+  GlassDock(items: [GlassDockItem(icon: const Icon(Icons.public), label: 'Web', onPressed: () {})]),
   const GlassTooltip(message: 'Tip', child: Text('Hover me')),
 ];
 

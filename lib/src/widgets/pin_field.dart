@@ -98,8 +98,9 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
   late final GlassSpring _shake = GlassSpring(vsync: this, stiffness: 1400, damping: 20);
   bool _reduceMotion = false;
   late String _shown = _controller.text;
-  // Whether the code was already full when last reported.
-  bool _wasFull = false;
+  // The last text completion was reported for, so a re-paste of the same
+  // code doesn't submit twice.
+  String? _completedFor;
 
   TextEditingController get _controller => widget.controller ?? (_ownController ??= TextEditingController());
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode(debugLabel: 'GlassPinField'));
@@ -114,7 +115,6 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
     super.initState();
     _controller.addListener(_textChanged);
     _focus.addListener(_focusChanged);
-    _wasFull = _controller.text.characters.length == widget.length;
   }
 
   @override
@@ -141,7 +141,6 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
       }
       _controller.addListener(_textChanged);
       _shown = _controller.text;
-      _wasFull = _controller.text.characters.length == widget.length;
     }
     if (oldWidget.focusNode != widget.focusNode) {
       (oldWidget.focusNode ?? _ownFocus)?.removeListener(_focusChanged);
@@ -207,11 +206,11 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
 
   void _edited(String text) {
     widget.onChanged?.call(text);
-    // Completed only on the change that fills the last box, not every edit
-    // while the code stays full.
+    // Completed whenever a full code lands, including a paste that replaces
+    // one full code with another — but not the same code twice.
     final full = text.characters.length == widget.length;
-    if (full && !_wasFull) widget.onCompleted?.call(text);
-    _wasFull = full;
+    if (full && text != _completedFor) widget.onCompleted?.call(text);
+    _completedFor = full ? text : null;
   }
 
   void _tap() {

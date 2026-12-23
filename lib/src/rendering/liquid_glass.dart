@@ -364,9 +364,9 @@ class RenderLiquidGlass extends RenderProxyBox {
       }
     }
     if (moved) markNeedsPaint();
-    // Only glass somewhere a transform is watched keeps watching: glass
-    // that settled into a mode without one stops asking for frames.
-    if (now != null) _watch();
+    // Glass that settled into a mode without a transform stopped watching
+    // above; only glass that still has one keeps asking for frames.
+    _watch();
   }
 
   @override
@@ -391,8 +391,10 @@ class RenderLiquidGlass extends RenderProxyBox {
     _filterLayer.layer = null;
     _shader?.dispose();
     _filterShader?.dispose();
-    _shaderFilter?.dispose();
-    _frostFilter?.dispose();
+    // The cached ImageFilters are engine-managed; dropping the reference is
+    // all they need.
+    _shaderFilter = null;
+    _frostFilter = null;
     super.dispose();
   }
 
@@ -616,7 +618,6 @@ class RenderLiquidGlass extends RenderProxyBox {
     final local = _rrect(Offset.zero & size);
     final key = (_style.blur, _style.saturation, _style.brightness);
     if (key != _frostFilterKey) {
-      _frostFilter?.dispose();
       _frostFilter = frostFilter(sigma: _style.blur, saturation: _style.saturation, brightness: _style.brightness);
       _frostFilterKey = key;
     }

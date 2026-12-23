@@ -115,12 +115,11 @@ class _GlassChipState extends State<GlassChip> {
       tween: ColorTween(end: tint),
       duration: _pressed ? Duration.zero : const Duration(milliseconds: 200),
       builder:
-          (context, color, child) =>
-              LiquidGlassBox(
-                radius: _height / 2,
-                style: themedGlass(theme, tint: color ?? tint).copyWith(mode: widget.mode),
-                child: child,
-              ),
+          (context, color, child) => LiquidGlassBox(
+            radius: _height / 2,
+            style: themedGlass(theme, tint: color ?? tint).copyWith(mode: widget.mode),
+            child: child,
+          ),
       child: GlassPressableGlow(
         radius: _height / 2,
         enabled: _interactive,

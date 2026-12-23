@@ -254,9 +254,10 @@ class _GlassKnobState extends State<GlassKnob> with TickerProviderStateMixin {
               scale: 1 + 0.05 * _lift.value,
               child: LiquidGlassBox(
                 radius: double.infinity,
-                style: themedGlass(theme, tint: _dragging ? theme.glassActive : theme.glass).copyWith(
-                  mode: widget.mode,
-                ),
+                style: themedGlass(
+                  theme,
+                  tint: _dragging ? theme.glassActive : theme.glass,
+                ).copyWith(mode: widget.mode),
                 child: SizedBox.square(
                   dimension: dial,
                   child: CustomPaint(

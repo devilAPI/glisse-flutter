@@ -717,8 +717,7 @@ class LensDraw {
 
 /// A 1x1 clear image, bound when a draw samples nothing (every sampler must
 /// be bound).
-ui.Image get emptyImage =>
-    _empty ??= ui.decodeImageFromPixelsSync(Uint8List(4), 1, 1, ui.PixelFormat.rgba8888);
+ui.Image get emptyImage => _empty ??= ui.decodeImageFromPixelsSync(Uint8List(4), 1, 1, ui.PixelFormat.rgba8888);
 ui.Image? _empty;
 
 /// The affine map from local px to the uv of an image covering [imageRect]

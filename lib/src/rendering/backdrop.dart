@@ -322,7 +322,7 @@ class _CaptureBoundary extends SingleChildRenderObjectWidget {
 }
 
 /// A repaint boundary that copies itself after every frame in which anything
-/// under it changed: being a repaint boundary, it paints again only then.
+/// under it changed: its layer is asked to add itself to the scene only then.
 class RenderGlassCapture extends RenderProxyBox {
   /// Creates a boundary that copies itself for [controller] at [pixelRatio].
   RenderGlassCapture({required GlassBackdropController controller, required double pixelRatio, required bool enabled})
@@ -368,12 +368,11 @@ class RenderGlassCapture extends RenderProxyBox {
   @override
   bool get isRepaintBoundary => true;
 
-  // As a repaint boundary this paints again only when its subtree changed, so
-  // asking for a copy here captures only real changes, not every frame.
   @override
-  void paint(PaintingContext context, Offset offset) {
-    super.paint(context, offset);
-    _requestCapture();
+  OffsetLayer updateCompositedLayer({required covariant OffsetLayer? oldLayer}) {
+    final layer = oldLayer is _CaptureLayer ? oldLayer : _CaptureLayer();
+    layer.onAddToScene = _requestCapture;
+    return layer;
   }
 
   // On the web a copy waits for the GPU to hand its pixels back, which can
@@ -420,9 +419,9 @@ class RenderGlassCapture extends RenderProxyBox {
     if (!GlassShaders.canRecordImages) return;
     final layer = this.layer;
     if (layer is! OffsetLayer || !layer.attached) return;
+    final watch = Stopwatch()..start();
     try {
       _capturing = true;
-      final watch = Stopwatch()..start();
       final whole = Offset.zero & size;
       final region = _controller._regionToCopy(whole, _pixelRatio);
       final image = layer.toImageSync(region ?? whole, pixelRatio: _pixelRatio);
@@ -462,5 +461,15 @@ class RenderGlassCapture extends RenderProxyBox {
     _rest = null;
     if (_controller._render == this) _controller._render = null;
     super.dispose();
+  }
+}
+
+class _CaptureLayer extends OffsetLayer {
+  VoidCallback? onAddToScene;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    super.addToScene(builder);
+    onAddToScene?.call();
   }
 }

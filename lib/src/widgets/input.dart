@@ -162,22 +162,23 @@ class _GlassInputState extends State<GlassInput> {
     final clearButton = ListenableBuilder(
       listenable: _controller,
       builder:
-          (context, _) => widget.clearable && widget.enabled && _controller.text.isNotEmpty
-              ? Semantics(
-                container: true,
-                button: true,
-                label: 'Clear',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _clear,
-                  child: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Center(child: GlassGlyph.clear(color: theme.muted, size: 14)),
-                  ),
-                ),
-              )
-              : const SizedBox.shrink(),
+          (context, _) =>
+              widget.clearable && widget.enabled && _controller.text.isNotEmpty
+                  ? Semantics(
+                    container: true,
+                    button: true,
+                    label: 'Clear',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _clear,
+                      child: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Center(child: GlassGlyph.clear(color: theme.muted, size: 14)),
+                      ),
+                    ),
+                  )
+                  : const SizedBox.shrink(),
     );
 
     final row = Row(

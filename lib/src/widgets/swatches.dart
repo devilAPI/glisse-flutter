@@ -120,6 +120,7 @@ class _GlassColorSwatchesState extends State<GlassColorSwatches> {
             selected: i == selected,
             focused: _focused && i == active,
             enabled: _enabled,
+            mode: widget.mode,
             label: _label(i),
             onTap: () => _select(i),
           ),
@@ -188,6 +189,7 @@ class _Swatch extends StatefulWidget {
     required this.selected,
     required this.focused,
     required this.enabled,
+    required this.mode,
     required this.label,
     required this.onTap,
   });
@@ -197,6 +199,7 @@ class _Swatch extends StatefulWidget {
   final bool selected;
   final bool focused;
   final bool enabled;
+  final GlassMode mode;
   final String label;
   final VoidCallback onTap;
 

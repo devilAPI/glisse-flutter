@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SemanticsAction;
+import 'package:flutter/rendering.dart' show SemanticsAction, SemanticsFlag;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glisse_flutter/glisse_flutter.dart';
@@ -86,7 +86,7 @@ void main() {
       );
       final node = tester.getSemantics(find.byType(GlassSlideToConfirm));
       expect(node.label, 'Slide to confirm');
-      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.hasFlag(SemanticsFlag.isButton), isTrue);
       focus.requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -136,7 +136,7 @@ void main() {
       );
       expect(opacity.opacity, 0.35);
       final node = tester.getSemantics(find.byType(GlassSlideToConfirm));
-      expect(node.flagsCollection.isEnabled, isFalse);
+      expect(node.hasFlag(SemanticsFlag.isEnabled), isFalse);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
       handle.dispose();
     });
@@ -301,8 +301,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Green'));
       await settle(tester);
       expect(value, colors[1]);
-      expect(find.semantics.byLabel('Green').evaluate().single.flagsCollection.isChecked, isTrue);
-      expect(find.semantics.byLabel('Red').evaluate().single.flagsCollection.isChecked, isFalse);
+      expect(find.semantics.byLabel('Green').evaluate().single.hasFlag(SemanticsFlag.isChecked), isTrue);
+      expect(find.semantics.byLabel('Red').evaluate().single.hasFlag(SemanticsFlag.isChecked), isFalse);
       expect(find.semantics.byLabel('Colour'), findsOne);
       final scales =
           tester
@@ -507,7 +507,7 @@ void main() {
       expect(node.value, '50%');
       expect(node.increasedValue, '55%');
       expect(node.decreasedValue, '45%');
-      expect(node.flagsCollection.isSlider, isTrue);
+      expect(node.hasFlag(SemanticsFlag.isSlider), isTrue);
       tester.semantics.performAction(find.semantics.byLabel('Volume'), SemanticsAction.increase);
       await tester.pump();
       expect(value(), closeTo(0.55, 1e-9));
@@ -627,7 +627,7 @@ void main() {
       update(() => selected = DateTime(2028, 7, 4, 13, 30));
       await settle(tester);
       expect(find.text('July 2028'), findsOneWidget);
-      expect(tester.getSemantics(day(2028, 7, 4)).flagsCollection.isSelected, isTrue);
+      expect(tester.getSemantics(day(2028, 7, 4)).hasFlag(SemanticsFlag.isSelected), isTrue);
       update(() => selected = null);
       await settle(tester);
       expect(find.text('July 2028'), findsOneWidget);
@@ -680,7 +680,7 @@ void main() {
       expect(picked, [DateTime(2027, 3, 15)]);
       final node = tester.getSemantics(day(2027, 3, 15));
       expect(node.label, 'Monday, 15 March 2027');
-      expect(node.flagsCollection.isSelected, isTrue);
+      expect(node.hasFlag(SemanticsFlag.isSelected), isTrue);
       handle.dispose();
     });
 
@@ -721,7 +721,7 @@ void main() {
       await tester.tap(day(2027, 3, 26));
       await settle(tester);
       expect(picked, isEmpty);
-      expect(tester.getSemantics(day(2027, 3, 4)).flagsCollection.isEnabled, isFalse);
+      expect(tester.getSemantics(day(2027, 3, 4)).hasFlag(SemanticsFlag.isEnabled), isFalse);
       await tester.tap(day(2027, 3, 5));
       await tester.tap(day(2027, 3, 25));
       await settle(tester);
