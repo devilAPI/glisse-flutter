@@ -26,6 +26,7 @@ class Glass extends StatelessWidget {
     this.rimShine,
     this.shadow = true,
     this.mode = GlassMode.auto,
+    this.style,
   });
 
   /// What the pane shows on top of the glass.
@@ -68,6 +69,10 @@ class Glass extends StatelessWidget {
   /// the theme's [GlassThemeData.mode].
   final GlassMode mode;
 
+  /// The glass's whole style at once. When given, it wins over [tint], [blur],
+  /// [saturation], [bend], [dispersion], [rimShine], [shadow] and [mode].
+  final GlassStyle? style;
+
   @override
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
@@ -79,20 +84,23 @@ class Glass extends StatelessWidget {
         child: IconTheme.merge(data: IconThemeData(color: theme.foreground, size: 20), child: content),
       );
     }
+    final resolvedStyle =
+        style ??
+        GlassStyle(
+          tint: tint ?? theme.glass,
+          edge: theme.edge,
+          drop: shadow ? theme.drop : const Color(0x00000000),
+          rimShine: rimShine ?? theme.rimShine,
+          blur: blur ?? theme.blur,
+          saturation: saturation ?? theme.saturation,
+          bend: bend ?? theme.glassBend,
+          dispersion: dispersion ?? theme.glassDispersion,
+          spec: LensSpec.glass,
+          mode: mode,
+        );
     Widget glass = LiquidGlassBox(
       radius: borderRadius,
-      style: GlassStyle(
-        tint: tint ?? theme.glass,
-        edge: theme.edge,
-        drop: shadow ? theme.drop : const Color(0x00000000),
-        rimShine: rimShine ?? theme.rimShine,
-        blur: blur ?? theme.blur,
-        saturation: saturation ?? theme.saturation,
-        bend: bend ?? theme.glassBend,
-        dispersion: dispersion ?? theme.glassDispersion,
-        spec: LensSpec.glass,
-        mode: mode,
-      ),
+      style: resolvedStyle,
       child: content,
     );
     if (width != null || height != null) glass = SizedBox(width: width, height: height, child: glass);

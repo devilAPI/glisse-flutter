@@ -27,6 +27,7 @@ class GlassInput extends StatefulWidget {
     this.height = 40,
     this.autocorrect = true,
     this.inputFormatters,
+    this.semanticLabel,
     this.mode = GlassMode.auto,
   });
 
@@ -78,6 +79,9 @@ class GlassInput extends StatefulWidget {
   /// Filters or reshapes what is typed.
   final List<TextInputFormatter>? inputFormatters;
 
+  /// Names the field for assistive technology.
+  final String? semanticLabel;
+
   /// How the glass reads what's behind it.
   final GlassMode mode;
 
@@ -93,36 +97,27 @@ class _GlassInputState extends State<GlassInput> {
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
 
   @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_changed);
-    _focus.addListener(_changed);
-  }
-
-  @override
   void didUpdateWidget(GlassInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      (oldWidget.controller ?? _ownController)?.removeListener(_changed);
-      _controller.addListener(_changed);
+    // An own node handed over still serves the frame's build; it goes once
+    // that's done.
+    if (oldWidget.controller == null && widget.controller != null) {
+      final own = _ownController;
+      _ownController = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => own?.dispose());
     }
-    if (oldWidget.focusNode != widget.focusNode) {
-      (oldWidget.focusNode ?? _ownFocus)?.removeListener(_changed);
-      _focus.addListener(_changed);
+    if (oldWidget.focusNode == null && widget.focusNode != null) {
+      final own = _ownFocus;
+      _ownFocus = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => own?.dispose());
     }
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_changed);
-    _focus.removeListener(_changed);
     _ownController?.dispose();
     _ownFocus?.dispose();
     super.dispose();
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
   }
 
   void _clear() {
@@ -134,14 +129,12 @@ class _GlassInputState extends State<GlassInput> {
   @override
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
-    final focused = _focus.hasFocus;
     // The page's own font, as the input inherits it on the web.
     final style = DefaultTextStyle.of(
       context,
     ).style.merge(theme.textStyle).copyWith(color: theme.foreground, fontSize: 14, decoration: TextDecoration.none);
-    final showClear = widget.clearable && widget.enabled && _controller.text.isNotEmpty;
 
-    final field = CupertinoTextField.borderless(
+    Widget field = CupertinoTextField.borderless(
       controller: _controller,
       focusNode: _focus,
       enabled: widget.enabled,
@@ -160,6 +153,32 @@ class _GlassInputState extends State<GlassInput> {
       padding: EdgeInsets.zero,
       maxLines: 1,
     );
+    if (widget.semanticLabel != null) {
+      field = Semantics(label: widget.semanticLabel, textField: true, child: field);
+    }
+
+    // Only the clear button rebuilds as the text changes, and only the tint
+    // as the focus does, so the glass is built once.
+    final clearButton = ListenableBuilder(
+      listenable: _controller,
+      builder:
+          (context, _) => widget.clearable && widget.enabled && _controller.text.isNotEmpty
+              ? Semantics(
+                container: true,
+                button: true,
+                label: 'Clear',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _clear,
+                  child: SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Center(child: GlassGlyph.clear(color: theme.muted, size: 14)),
+                  ),
+                ),
+              )
+              : const SizedBox.shrink(),
+    );
 
     final row = Row(
       children: [
@@ -171,51 +190,52 @@ class _GlassInputState extends State<GlassInput> {
           const SizedBox(width: 10),
         ],
         Expanded(child: field),
-        if (showClear) ...[
-          const SizedBox(width: 10),
-          Semantics(
-            container: true,
-            button: true,
-            label: 'Clear',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _clear,
-              child: SizedBox(
-                width: 32,
-                height: 32,
-                child: Center(child: GlassGlyph.clear(color: theme.muted, size: 14)),
-              ),
-            ),
-          ),
-        ],
+        // The clear button hangs 8px into the padding, as Glisse's margin-right: -8px.
+        ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            final showClear = widget.clearable && widget.enabled && _controller.text.isNotEmpty;
+            Widget trailing = const SizedBox.shrink();
+            if (showClear) {
+              trailing = Padding(padding: const EdgeInsetsDirectional.only(start: 10), child: clearButton);
+            }
+            return Padding(padding: EdgeInsetsDirectional.only(end: showClear ? 6 : 14), child: trailing);
+          },
+        ),
       ],
     );
 
-    Widget glass = TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: focused ? theme.glassActive : theme.glass),
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.ease,
-      builder:
-          (context, color, child) => LiquidGlassBox(
-            radius: widget.height / 2,
-            style: GlassStyle(
-              tint: color ?? theme.glass,
-              edge: theme.edge,
-              drop: theme.drop,
-              rimShine: theme.rimShine,
-              blur: theme.blur,
-              saturation: theme.saturation,
-              bend: theme.glassBend,
-              dispersion: theme.glassDispersion,
-              spec: LensSpec.glass,
-              mode: widget.mode,
-            ),
-            child: child,
-          ),
+    Widget glass = ListenableBuilder(
+      listenable: _focus,
+      builder: (context, child) {
+        final focused = _focus.hasFocus;
+        return TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: focused ? theme.glassActive : theme.glass),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.ease,
+          builder:
+              (context, color, child) => LiquidGlassBox(
+                radius: widget.height / 2,
+                style: GlassStyle(
+                  tint: color ?? theme.glass,
+                  edge: theme.edge,
+                  drop: theme.drop,
+                  rimShine: theme.rimShine,
+                  blur: theme.blur,
+                  saturation: theme.saturation,
+                  bend: theme.glassBend,
+                  dispersion: theme.glassDispersion,
+                  spec: LensSpec.glass,
+                  mode: widget.mode,
+                ),
+                child: child,
+              ),
+          child: child,
+        );
+      },
       child: SizedBox(
         height: widget.height,
-        // The clear button hangs 8px into the padding, as Glisse's margin-right: -8px.
-        child: Padding(padding: EdgeInsetsDirectional.only(start: 14, end: showClear ? 6 : 14), child: row),
+        child: Padding(padding: const EdgeInsetsDirectional.only(start: 14), child: row),
       ),
     );
 

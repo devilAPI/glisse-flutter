@@ -14,6 +14,7 @@ class _LensGlass extends StatelessWidget {
     required this.radius,
     required this.magnification,
     this.focus = Offset.zero,
+    this.mode = GlassMode.auto,
     this.child,
   });
 
@@ -23,6 +24,10 @@ class _LensGlass extends StatelessWidget {
 
   /// Where the magnified spot lies from the lens's middle.
   final Offset focus;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
   final Widget? child;
 
   @override
@@ -57,6 +62,7 @@ class _LensGlass extends StatelessWidget {
             spec: LensSpec.glass,
             magnification: magnification,
             magnifyOffset: focus,
+            mode: mode,
           ),
           child: child,
         ),
@@ -83,6 +89,7 @@ class GlassMagnifier extends StatefulWidget {
     this.onMoved,
     this.child,
     this.aspectRatio = 1,
+    this.mode = GlassMode.auto,
   });
 
   /// The lens's width; its height is [size] / [aspectRatio].
@@ -106,6 +113,9 @@ class GlassMagnifier extends StatefulWidget {
 
   /// Laid over the lens, such as a crosshair.
   final Widget? child;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   @override
   State<GlassMagnifier> createState() => _GlassMagnifierState();
@@ -184,6 +194,7 @@ class _GlassMagnifierState extends State<GlassMagnifier> with SingleTickerProvid
                       size: lens,
                       radius: widget.borderRadius,
                       magnification: widget.magnification,
+                      mode: widget.mode,
                       child: widget.child,
                     ),
                   ),
@@ -214,6 +225,7 @@ class GlassLoupeRegion extends StatefulWidget {
     this.size = const Size(120, 72),
     this.magnification = 1.6,
     this.lift = 72,
+    this.mode = GlassMode.auto,
   });
 
   /// What the loupe magnifies.
@@ -227,6 +239,9 @@ class GlassLoupeRegion extends StatefulWidget {
 
   /// How far above the finger the loupe's middle sits.
   final double lift;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   @override
   State<GlassLoupeRegion> createState() => _GlassLoupeRegionState();
@@ -299,6 +314,7 @@ class _GlassLoupeRegionState extends State<GlassLoupeRegion> with SingleTickerPr
     magnification: widget.magnification,
     // Held above the finger, it shows what's under the finger.
     focus: Offset(0, widget.lift),
+    mode: widget.mode,
   );
 
   // The loupe at [_at], rising and fading in with [_shown].
@@ -328,21 +344,24 @@ class _GlassLoupeRegionState extends State<GlassLoupeRegion> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      // Long presses anywhere in the region count, over the child's content
-      // or not, and still reach the child.
-      behavior: HitTestBehavior.translucent,
-      onLongPressStart: _show,
-      onLongPressMoveUpdate: _move,
-      onLongPressEnd: (_) => _hide(),
-      onLongPressCancel: _hide,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          widget.child,
-          // Without an overlay to float in, the loupe stays in the region.
-          if (_entry == null && _at != null) _placed(),
-        ],
+    return Semantics(
+      label: 'Loupe',
+      child: GestureDetector(
+        // Long presses anywhere in the region count, over the child's content
+        // or not, and still reach the child.
+        behavior: HitTestBehavior.translucent,
+        onLongPressStart: _show,
+        onLongPressMoveUpdate: _move,
+        onLongPressEnd: (_) => _hide(),
+        onLongPressCancel: _hide,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            widget.child,
+            // Without an overlay to float in, the loupe stays in the region.
+            if (_entry == null && _at != null) _placed(),
+          ],
+        ),
       ),
     );
   }

@@ -9,13 +9,16 @@ import '../rendering/liquid_glass.dart';
 /// thumb's lens draws the track over it.
 class ThumbFrost extends StatelessWidget {
   /// Creates the frost for a thumb at [rect], lifted by [lift].
-  const ThumbFrost({super.key, required this.rect, required this.lift});
+  const ThumbFrost({super.key, required this.rect, required this.lift, this.mode = GlassMode.auto});
 
   /// The thumb as placed, in its control's px.
   final Rect rect;
 
   /// How far the thumb is lifted, from 0 to 1.
   final double lift;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +42,7 @@ class ThumbFrost extends StatelessWidget {
             spec: LensSpec.glass,
             rim: LensRim.none,
             amount: 0,
+            mode: mode,
           ),
         ),
       ),

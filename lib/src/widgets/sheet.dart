@@ -19,6 +19,7 @@ Future<T?> showGlassSheet<T>({
   bool enableDrag = true,
   EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(20, 4, 20, 20),
   bool useRootNavigator = true,
+  String semanticLabel = 'Sheet',
 }) {
   final carried = GlassOverlayContext.of(context);
   return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
@@ -29,6 +30,7 @@ Future<T?> showGlassSheet<T>({
       dismissible: isDismissible,
       enableDrag: enableDrag,
       padding: padding,
+      semanticLabel: semanticLabel,
     ),
   );
 }
@@ -41,6 +43,7 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
     required this.dismissible,
     required this.enableDrag,
     required this.padding,
+    required this.semanticLabel,
   });
 
   final GlassOverlayContext carried;
@@ -49,6 +52,7 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
   final bool dismissible;
   final bool enableDrag;
   final EdgeInsetsGeometry padding;
+  final String semanticLabel;
 
   @override
   bool get barrierDismissible => dismissible;
@@ -74,6 +78,8 @@ class _GlassSheetRoute<T> extends PopupRoute<T> {
         showHandle: showHandle,
         enableDrag: enableDrag,
         padding: padding,
+        dismissible: dismissible,
+        semanticLabel: semanticLabel,
       ),
     );
   }
@@ -86,6 +92,8 @@ class _GlassSheet extends StatefulWidget {
     required this.showHandle,
     required this.enableDrag,
     required this.padding,
+    required this.dismissible,
+    required this.semanticLabel,
   });
 
   final Animation<double> animation;
@@ -93,6 +101,8 @@ class _GlassSheet extends StatefulWidget {
   final bool showHandle;
   final bool enableDrag;
   final EdgeInsetsGeometry padding;
+  final bool dismissible;
+  final String semanticLabel;
 
   @override
   State<_GlassSheet> createState() => _GlassSheetState();
@@ -130,7 +140,8 @@ class _GlassSheetState extends State<_GlassSheet> with SingleTickerProviderState
     if (_dismissing) return;
     final velocity = details.primaryVelocity ?? 0;
     final height = context.size?.height ?? 400;
-    if (velocity > 700 || (_dragged > height * 0.3 && velocity > -300)) {
+    // It can always be dragged, but only dismisses when it's allowed to.
+    if (widget.dismissible && (velocity > 700 || (_dragged > height * 0.3 && velocity > -300))) {
       _dismissing = true;
       Navigator.of(context).pop();
       return;
@@ -194,7 +205,7 @@ class _GlassSheetState extends State<_GlassSheet> with SingleTickerProviderState
             scopesRoute: true,
             namesRoute: true,
             explicitChildNodes: true,
-            label: 'Sheet',
+            label: widget.semanticLabel,
             child: AnimatedBuilder(
               animation: Listenable.merge([widget.animation, _drag]),
               child: sheet,

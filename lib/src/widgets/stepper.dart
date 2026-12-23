@@ -23,6 +23,7 @@ class GlassStepper extends StatefulWidget {
     this.min = 0,
     this.max = 100,
     this.step = 1,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -43,6 +44,9 @@ class GlassStepper extends StatefulWidget {
 
   /// How much one press adds or takes away.
   final double step;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the control for assistive technology.
   final String? semanticLabel;
@@ -165,7 +169,7 @@ class _GlassStepperState extends State<GlassStepper> {
       enabled: _enabled,
       child: LiquidGlassBox(
         radius: _height / 2,
-        style: themedGlass(theme),
+        style: themedGlass(theme).copyWith(mode: widget.mode),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(_height / 2),
           child: SizedBox(

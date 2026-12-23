@@ -32,6 +32,7 @@ class GlassPinField extends StatefulWidget {
     this.boxWidth = 44,
     this.boxHeight = 52,
     this.spacing = 8,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
   }) : assert(length > 0);
 
@@ -78,6 +79,9 @@ class GlassPinField extends StatefulWidget {
   /// The gap between boxes.
   final double spacing;
 
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
   /// Names the field for assistive technology.
   final String? semanticLabel;
 
@@ -94,6 +98,8 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
   late final GlassSpring _shake = GlassSpring(vsync: this, stiffness: 1400, damping: 20);
   bool _reduceMotion = false;
   late String _shown = _controller.text;
+  // Whether the code was already full when last reported.
+  bool _wasFull = false;
 
   TextEditingController get _controller => widget.controller ?? (_ownController ??= TextEditingController());
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode(debugLabel: 'GlassPinField'));
@@ -108,6 +114,7 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
     super.initState();
     _controller.addListener(_textChanged);
     _focus.addListener(_focusChanged);
+    _wasFull = _controller.text.characters.length == widget.length;
   }
 
   @override
@@ -126,17 +133,25 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
     if (oldWidget.controller != widget.controller) {
       (oldWidget.controller ?? _ownController)?.removeListener(_textChanged);
       if (widget.controller != null) {
-        _ownController?.dispose();
+        // The old controller still serves this frame's build; it goes once
+        // that's done.
+        final own = _ownController;
         _ownController = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) => own?.dispose());
       }
       _controller.addListener(_textChanged);
       _shown = _controller.text;
+      _wasFull = _controller.text.characters.length == widget.length;
     }
     if (oldWidget.focusNode != widget.focusNode) {
       (oldWidget.focusNode ?? _ownFocus)?.removeListener(_focusChanged);
       if (widget.focusNode != null) {
-        _ownFocus?.dispose();
+        // The old node still serves this frame's build; it goes once that's
+        // done, letting go of focus first.
+        final own = _ownFocus;
         _ownFocus = null;
+        own?.unfocus();
+        WidgetsBinding.instance.addPostFrameCallback((_) => own?.dispose());
       }
       _focus.addListener(_focusChanged);
     }
@@ -174,10 +189,10 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
     final value = _controller.value;
     final end = value.text.length;
     // The caret stays at the end, so typing appends and backspace deletes
-    // the last character.
+    // the last character. Setting it notifies again, so the text is still
+    // compared below, after a formatter may have trimmed it.
     if (!value.selection.isCollapsed || value.selection.baseOffset != end) {
       _controller.selection = TextSelection.collapsed(offset: end);
-      return;
     }
     if (value.text == _shown) return;
     final before = _shown.characters.length;
@@ -192,7 +207,11 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
 
   void _edited(String text) {
     widget.onChanged?.call(text);
-    if (text.characters.length == widget.length) widget.onCompleted?.call(text);
+    // Completed only on the change that fills the last box, not every edit
+    // while the code stays full.
+    final full = text.characters.length == widget.length;
+    if (full && !_wasFull) widget.onCompleted?.call(text);
+    _wasFull = full;
   }
 
   void _tap() {
@@ -247,7 +266,7 @@ class _GlassPinFieldState extends State<GlassPinField> with TickerProviderStateM
     }
     return LiquidGlassBox(
       radius: _radius,
-      style: themedGlass(theme, tint: tint),
+      style: themedGlass(theme, tint: tint).copyWith(mode: widget.mode),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,

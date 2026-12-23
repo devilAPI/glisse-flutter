@@ -45,6 +45,7 @@ class GlassPicker extends StatefulWidget {
     this.looping = false,
     this.height = _defaultHeight,
     this.itemExtent = _itemExtent,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -76,6 +77,9 @@ class GlassPicker extends StatefulWidget {
   /// The height of each row.
   final double itemExtent;
 
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
   /// Names the control for assistive technology.
   final String? semanticLabel;
 
@@ -101,8 +105,18 @@ class _GlassPickerState extends State<GlassPicker> {
   void didUpdateWidget(GlassPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != null && _ownController != null) {
-      _ownController!.dispose();
+      // The old controller still serves this frame's build; it goes once
+      // that's done.
+      final own = _ownController!;
       _ownController = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => own.dispose());
+    }
+    // A new first row shows, when the wheel is ours to turn.
+    if (widget.controller == null &&
+        oldWidget.initialItem != widget.initialItem &&
+        _ownController != null &&
+        _ownController!.hasClients) {
+      _ownController!.jumpToItem(widget.initialItem);
     }
   }
 
@@ -138,7 +152,7 @@ class _GlassPickerState extends State<GlassPicker> {
           height: widget.height,
           child: Stack(
             children: [
-              Positioned.fill(child: Center(child: _Band(theme: theme, height: widget.itemExtent))),
+              Positioned.fill(child: Center(child: _Band(theme: theme, height: widget.itemExtent, mode: widget.mode))),
               Positioned.fill(child: wheel),
             ],
           ),
@@ -151,7 +165,7 @@ class _GlassPickerState extends State<GlassPicker> {
 
 /// The glass capsule behind the chosen row.
 class _Band extends StatelessWidget {
-  const _Band({required this.theme, required this.height, this.nested = false});
+  const _Band({required this.theme, required this.height, this.nested = false, this.mode = GlassMode.auto});
 
   final GlassThemeData theme;
   final double height;
@@ -159,12 +173,15 @@ class _Band extends StatelessWidget {
   /// Lies on other glass, so it frosts lighter and casts no shadow.
   final bool nested;
 
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: LiquidGlassBox(
         radius: double.infinity,
-        style: themedGlass(theme, tint: nested ? theme.highlight : theme.glass, shadow: !nested),
+        style: themedGlass(theme, tint: nested ? theme.highlight : theme.glass, shadow: !nested).copyWith(mode: mode),
         child: SizedBox(height: height, width: double.infinity),
       ),
     );
@@ -220,7 +237,11 @@ class _WheelState extends State<_Wheel> {
   void didUpdateWidget(_Wheel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final controller = widget.controller;
-    _selected = _normalize(controller.hasClients ? controller.selectedItem : _selected);
+    if (controller.hasClients) {
+      _selected = _normalize(controller.selectedItem);
+      // The wheel may have been turned from outside since the last change.
+      _lastRaw = controller.selectedItem;
+    }
     // Rows taken away from under the wheel: it comes back to the last one.
     if (!widget.looping && widget.itemCount > 0 && controller.hasClients) {
       final last = widget.itemCount - 1;
@@ -402,12 +423,21 @@ class _MoveIntent extends Intent {
 
 /// Wheels side by side on one pane of glass, with one band across them.
 class _WheelGroup extends StatelessWidget {
-  const _WheelGroup({required this.height, required this.enabled, required this.semanticLabel, required this.wheels});
+  const _WheelGroup({
+    required this.height,
+    required this.enabled,
+    required this.semanticLabel,
+    required this.wheels,
+    this.mode = GlassMode.auto,
+  });
 
   final double height;
   final bool enabled;
   final String? semanticLabel;
   final List<(double width, Widget wheel)> wheels;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -427,12 +457,12 @@ class _WheelGroup extends StatelessWidget {
     // Frosted as a menu is, so the rows read over a busy page.
     final surface = LiquidGlassBox(
       radius: 24,
-      style: themedGlass(theme, tint: theme.surface),
+      style: themedGlass(theme, tint: theme.surface).copyWith(mode: mode),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Stack(
           children: [
-            Positioned.fill(child: Center(child: _Band(theme: theme, height: _itemExtent, nested: true))),
+            Positioned.fill(child: Center(child: _Band(theme: theme, height: _itemExtent, nested: true, mode: mode))),
             FocusTraversalGroup(child: row),
           ],
         ),
@@ -462,6 +492,7 @@ class GlassDatePicker extends StatefulWidget {
     this.minimumYear = 1900,
     this.maximumYear = 2100,
     this.height = _defaultHeight,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -481,6 +512,9 @@ class GlassDatePicker extends StatefulWidget {
 
   /// The wheels' height, in logical pixels.
   final double height;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the control for assistive technology.
   final String? semanticLabel;
@@ -569,6 +603,7 @@ class _GlassDatePickerState extends State<GlassDatePicker> {
         height: widget.height,
         enabled: _enabled,
         semanticLabel: widget.semanticLabel,
+        mode: widget.mode,
         wheels: [
           (
             124,
@@ -631,6 +666,7 @@ class GlassTimePicker extends StatefulWidget {
     this.use24hFormat = false,
     this.minuteInterval = 1,
     this.height = _defaultHeight,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -651,6 +687,9 @@ class GlassTimePicker extends StatefulWidget {
 
   /// The wheels' height, in logical pixels.
   final double height;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the control for assistive technology.
   final String? semanticLabel;
@@ -747,6 +786,7 @@ class _GlassTimePickerState extends State<GlassTimePicker> {
       height: widget.height,
       enabled: _enabled,
       semanticLabel: widget.semanticLabel,
+      mode: widget.mode,
       wheels: [
         (
           72,

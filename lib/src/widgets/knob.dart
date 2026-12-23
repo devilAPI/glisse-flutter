@@ -35,6 +35,7 @@ class GlassKnob extends StatefulWidget {
     this.onChangeEnd,
     this.size = 64,
     this.activeColor,
+    this.mode = GlassMode.auto,
     this.child,
     this.semanticLabel,
     this.semanticFormatter,
@@ -69,6 +70,9 @@ class GlassKnob extends StatefulWidget {
 
   /// The arc's fill. Defaults to the theme's accent.
   final Color? activeColor;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Shown in the middle of the dial, such as the value.
   final Widget? child;
@@ -129,8 +133,10 @@ class _GlassKnobState extends State<GlassKnob> with TickerProviderStateMixin {
     // A drag follows the finger; other changes ease.
     _shown.set(_progress, instant: _dragging);
     if (!_enabled && _dragging) {
+      // Disabled mid-drag, the drag still ends for the value it reached.
       _dragging = false;
       _lift.set(0);
+      widget.onChangeEnd?.call(_latest);
     }
   }
 
@@ -248,7 +254,9 @@ class _GlassKnobState extends State<GlassKnob> with TickerProviderStateMixin {
               scale: 1 + 0.05 * _lift.value,
               child: LiquidGlassBox(
                 radius: double.infinity,
-                style: themedGlass(theme, tint: _dragging ? theme.glassActive : theme.glass),
+                style: themedGlass(theme, tint: _dragging ? theme.glassActive : theme.glass).copyWith(
+                  mode: widget.mode,
+                ),
                 child: SizedBox.square(
                   dimension: dial,
                   child: CustomPaint(

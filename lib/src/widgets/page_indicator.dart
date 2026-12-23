@@ -22,7 +22,10 @@ class GlassPageIndicator extends StatefulWidget {
     required this.page,
     this.onTap,
     this.color,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
+    this.focusNode,
+    this.autofocus = false,
   }) : assert(count > 0);
 
   /// How many pages there are.
@@ -37,8 +40,17 @@ class GlassPageIndicator extends StatefulWidget {
   /// The current dot's colour; defaults to the theme's foreground.
   final Color? color;
 
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
   /// Names the control for assistive technology.
   final String? semanticLabel;
+
+  /// The control's focus node, to drive or watch its focus.
+  final FocusNode? focusNode;
+
+  /// Whether it takes focus when first built.
+  final bool autofocus;
 
   @override
   State<GlassPageIndicator> createState() => _GlassPageIndicatorState();
@@ -63,8 +75,9 @@ class _GlassPageIndicatorState extends State<GlassPageIndicator> with SingleTick
   void didUpdateWidget(GlassPageIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
     final next = widget.page.clamp(0.0, (widget.count - 1).toDouble());
-    // A page between pages follows a drag: keep up with it exactly.
-    final following = next != next.roundToDouble() || (next - _page.value).abs() < 0.999;
+    // A page between pages follows a drag exactly; a whole page, however
+    // it moved, springs.
+    final following = next != next.roundToDouble();
     _page.set(next, instant: following && !_page.isMoving);
   }
 
@@ -86,7 +99,7 @@ class _GlassPageIndicatorState extends State<GlassPageIndicator> with SingleTick
     final width = _padX * 2 + widget.count * _dot + (widget.count - 1) * _gap;
     Widget dots = LiquidGlassBox(
       radius: double.infinity,
-      style: themedGlass(theme),
+      style: themedGlass(theme).copyWith(mode: widget.mode),
       child: SizedBox(
         width: width,
         height: _height,
@@ -130,8 +143,11 @@ class _GlassPageIndicatorState extends State<GlassPageIndicator> with SingleTick
           },
           child: GlassFocusable(
             enabled: widget.onTap != null,
-            onActivate: () => _go((_current + 1) % widget.count),
+            // Activation moves along, stopping at the last page.
+            onActivate: () => _go((_current + 1).clamp(0, widget.count - 1)),
             radius: _height / 2,
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
             child: dots,
           ),
         ),

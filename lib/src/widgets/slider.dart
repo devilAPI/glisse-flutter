@@ -10,6 +10,7 @@ import '../foundation/theme.dart';
 import '../rendering/content_lens.dart';
 import '../rendering/hit_padding.dart';
 import '../rendering/lens.dart';
+import '../rendering/liquid_glass.dart' show GlassMode;
 import '../rendering/shadows.dart';
 import 'thumb_frost.dart';
 
@@ -36,6 +37,7 @@ class GlassSlider extends StatefulWidget {
     this.onChangeStart,
     this.onChangeEnd,
     this.activeColor,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -65,6 +67,9 @@ class GlassSlider extends StatefulWidget {
   /// The fill's colour. Defaults to the theme's accent.
   final Color? activeColor;
 
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
   /// Names the control for assistive technology.
   final String? semanticLabel;
 
@@ -91,6 +96,7 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
   bool _focused = false;
   bool _dragging = false;
   double _width = 0;
+  bool _rtl = false;
 
   bool get _enabled => widget.onChanged != null && widget.max > widget.min;
 
@@ -115,7 +121,11 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
   void didUpdateWidget(GlassSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_enabled) {
-      _dragging = false;
+      // Disabled mid-drag, the drag still ends for the value it reached.
+      if (_dragging) {
+        _dragging = false;
+        widget.onChangeEnd?.call(widget.value);
+      }
       _lift.set(0);
     }
   }
@@ -139,7 +149,9 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
 
   double _valueAt(double x) {
     final travel = math.max(1.0, _width - 2 * _inset);
-    return _snap((x - _inset) / travel);
+    final raw = ((x - _inset) / travel).clamp(0.0, 1.0);
+    // Right always means more, whichever way the page reads.
+    return _snap(_rtl ? 1 - raw : raw);
   }
 
   void _emit(double value) {
@@ -207,6 +219,7 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
+    _rtl = Directionality.maybeOf(context) == TextDirection.rtl;
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     Widget result = LayoutBuilder(
       builder: (context, constraints) {
@@ -238,7 +251,7 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
                   final thumb = Rect.fromLTWH(travel - 12, 0, _thumbWidth, _thumbHeight);
                   return Stack(
                     clipBehavior: Clip.none,
-                    children: [ThumbFrost(rect: scaleAbout(thumb, 0.6 + 0.4 * lift), lift: lift)],
+                    children: [ThumbFrost(rect: scaleAbout(thumb, 0.6 + 0.4 * lift), lift: lift, mode: widget.mode)],
                   );
                 },
               ),
@@ -274,15 +287,16 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
       enabled: _enabled,
       mouseCursor: _enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       onShowFocusHighlight: (value) => setState(() => _focused = value),
-      shortcuts: const <ShortcutActivator, Intent>{
-        SingleActivator(LogicalKeyboardKey.arrowRight): _NudgeIntent(1),
-        SingleActivator(LogicalKeyboardKey.arrowUp): _NudgeIntent(1),
-        SingleActivator(LogicalKeyboardKey.arrowLeft): _NudgeIntent(-1),
-        SingleActivator(LogicalKeyboardKey.arrowDown): _NudgeIntent(-1),
-        SingleActivator(LogicalKeyboardKey.pageUp): _NudgeIntent(5),
-        SingleActivator(LogicalKeyboardKey.pageDown): _NudgeIntent(-5),
-        SingleActivator(LogicalKeyboardKey.home): _JumpIntent(0),
-        SingleActivator(LogicalKeyboardKey.end): _JumpIntent(1),
+      // Right moves right, whichever way the page reads.
+      shortcuts: <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.arrowRight): _NudgeIntent(_rtl ? -1.0 : 1.0),
+        SingleActivator(LogicalKeyboardKey.arrowUp): const _NudgeIntent(1),
+        SingleActivator(LogicalKeyboardKey.arrowLeft): _NudgeIntent(_rtl ? 1.0 : -1.0),
+        SingleActivator(LogicalKeyboardKey.arrowDown): const _NudgeIntent(-1),
+        SingleActivator(LogicalKeyboardKey.pageUp): const _NudgeIntent(5),
+        SingleActivator(LogicalKeyboardKey.pageDown): const _NudgeIntent(-5),
+        SingleActivator(LogicalKeyboardKey.home): const _JumpIntent(0),
+        SingleActivator(LogicalKeyboardKey.end): const _JumpIntent(1),
       },
       actions: <Type, Action<Intent>>{
         _NudgeIntent: CallbackAction<_NudgeIntent>(

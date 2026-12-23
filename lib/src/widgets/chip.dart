@@ -21,6 +21,7 @@ class GlassChip extends StatefulWidget {
     this.onDeleted,
     this.selectedColor,
     this.enabled = true,
+    this.mode = GlassMode.auto,
     this.focusNode,
     this.semanticLabel,
   });
@@ -49,6 +50,9 @@ class GlassChip extends StatefulWidget {
 
   /// Whether the chip responds to input.
   final bool enabled;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// The control's focus node, to drive or watch its focus.
   final FocusNode? focusNode;
@@ -112,7 +116,11 @@ class _GlassChipState extends State<GlassChip> {
       duration: _pressed ? Duration.zero : const Duration(milliseconds: 200),
       builder:
           (context, color, child) =>
-              LiquidGlassBox(radius: _height / 2, style: themedGlass(theme, tint: color ?? tint), child: child),
+              LiquidGlassBox(
+                radius: _height / 2,
+                style: themedGlass(theme, tint: color ?? tint).copyWith(mode: widget.mode),
+                child: child,
+              ),
       child: GlassPressableGlow(
         radius: _height / 2,
         enabled: _interactive,

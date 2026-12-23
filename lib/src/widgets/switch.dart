@@ -10,6 +10,7 @@ import '../foundation/theme.dart';
 import '../rendering/content_lens.dart';
 import '../rendering/hit_padding.dart';
 import '../rendering/lens.dart';
+import '../rendering/liquid_glass.dart' show GlassMode;
 import '../rendering/shadows.dart';
 import 'thumb_frost.dart';
 
@@ -31,6 +32,7 @@ class GlassSwitch extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.activeColor,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -44,6 +46,9 @@ class GlassSwitch extends StatefulWidget {
 
   /// The track's colour when on. Defaults to the theme's green.
   final Color? activeColor;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the control for assistive technology.
   final String? semanticLabel;
@@ -254,7 +259,7 @@ class _GlassSwitchState extends State<GlassSwitch> with TickerProviderStateMixin
               );
               return Stack(
                 clipBehavior: Clip.none,
-                children: [ThumbFrost(rect: scaleAbout(thumb, 0.65 + 0.25 * lift), lift: lift)],
+                children: [ThumbFrost(rect: scaleAbout(thumb, 0.65 + 0.25 * lift), lift: lift, mode: widget.mode)],
               );
             },
           ),

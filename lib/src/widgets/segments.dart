@@ -441,7 +441,8 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
     final index = switch (to) {
       -2 => 0,
       2 => n - 1,
-      _ => (current + to + n) % n,
+      // Arrow moves stop at the ends, as a drag does, rather than wrapping.
+      _ => (current + to).clamp(0, n - 1),
     };
     _select(index);
   }
@@ -867,6 +868,12 @@ class _SegmentsPainter<T> extends CustomPainter {
   }
 
   @override
-  // The items, the value and the gesture all live on the state.
-  bool shouldRepaint(_SegmentsPainter<T> oldDelegate) => true;
+  // The items, the value, the gesture and the springs all live on the state,
+  // reached as it paints; the repaint listenable covers their changes. A new
+  // items list with the same theme and focus still needs one repaint.
+  bool shouldRepaint(_SegmentsPainter<T> oldDelegate) =>
+      oldDelegate.theme != theme ||
+      oldDelegate.devicePixelRatio != devicePixelRatio ||
+      oldDelegate.focused != focused ||
+      oldDelegate.state.widget.items != state.widget.items;
 }

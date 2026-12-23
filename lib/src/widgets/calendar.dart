@@ -45,6 +45,7 @@ class GlassCalendar extends StatefulWidget {
     this.onMonthChanged,
     this.activeColor,
     this.maxWidth = 360,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -79,6 +80,9 @@ class GlassCalendar extends StatefulWidget {
 
   /// The widest the calendar grows to.
   final double maxWidth;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the control for assistive technology.
   final String? semanticLabel;
@@ -138,8 +142,15 @@ class _GlassCalendarState extends State<GlassCalendar> {
   }
 
   bool _allowed(DateTime day) {
-    final first = widget.firstDate;
-    final last = widget.lastDate;
+    var first = widget.firstDate;
+    var last = widget.lastDate;
+    // Dates handed over the wrong way round still bound a range, so the
+    // calendar doesn't dead-end in release builds.
+    if (first != null && last != null && last.isBefore(first)) {
+      final swap = first;
+      first = last;
+      last = swap;
+    }
     if (first != null && day.isBefore(_dayOf(first))) return false;
     if (last != null && day.isAfter(_dayOf(last))) return false;
     return true;
@@ -176,8 +187,8 @@ class _GlassCalendarState extends State<GlassCalendar> {
   }
 
   // Where the keyboard starts in the month shown: the picked day, else
-  // today, else the first day that can be picked.
-  DateTime _anchor() {
+  // today, else the first day that can be picked. Null when none can.
+  DateTime? _anchor() {
     final selected = widget.selectedDate;
     if (selected != null && _sameMonth(selected, _month) && _allowed(_dayOf(selected))) return _dayOf(selected);
     if (_sameMonth(_today, _month) && _allowed(_today)) return _today;
@@ -186,10 +197,10 @@ class _GlassCalendarState extends State<GlassCalendar> {
       final day = DateTime(_month.year, _month.month, d);
       if (_allowed(day)) return day;
     }
-    return _month;
+    return null;
   }
 
-  DateTime get _cursor {
+  DateTime? get _cursor {
     final focused = _focused;
     return focused != null && _sameMonth(focused, _month) ? focused : _anchor();
   }
@@ -202,11 +213,13 @@ class _GlassCalendarState extends State<GlassCalendar> {
 
   void _moveDays(int days) {
     final from = _cursor;
+    if (from == null) return;
     _moveTo(DateTime(from.year, from.month, from.day + days));
   }
 
   void _moveMonths(int months) {
     final from = _cursor;
+    if (from == null) return;
     final year = from.year;
     final month = from.month + months;
     _moveTo(DateTime(year, month, math.min(from.day, _daysIn(year, month))));
@@ -214,6 +227,7 @@ class _GlassCalendarState extends State<GlassCalendar> {
 
   void _moveInWeek(bool end) {
     final from = _cursor;
+    if (from == null) return;
     final column = (from.weekday - widget.firstDayOfWeek + 7) % 7;
     _moveDays(end ? 6 - column : -column);
   }
@@ -415,7 +429,8 @@ class _GlassCalendarState extends State<GlassCalendar> {
             ),
             ActivateIntent: CallbackAction<ActivateIntent>(
               onInvoke: (_) {
-                _select(_cursor);
+                final cursor = _cursor;
+                if (cursor != null) _select(cursor);
                 return null;
               },
             ),
@@ -431,7 +446,7 @@ class _GlassCalendarState extends State<GlassCalendar> {
             width: width,
             child: LiquidGlassBox(
               radius: 24,
-              style: themedGlass(theme),
+              style: themedGlass(theme).copyWith(mode: widget.mode),
               child: Padding(
                 padding: const EdgeInsets.all(padding),
                 child: Column(

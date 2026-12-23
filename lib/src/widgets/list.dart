@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../foundation/theme.dart';
+import 'control_utils.dart';
 import 'disclosure.dart';
 import 'glass.dart';
 import 'input.dart';
@@ -192,27 +193,25 @@ class _GlassListTileState extends State<GlassListTile> {
     );
 
     if (!tappable) return Semantics(container: true, child: row);
+    // Through GlassFocusable, so a focused row shows the theme's ring.
     return Semantics(
       button: true,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        onShowHoverHighlight: (v) => setState(() => _hovered = v),
-        onShowFocusHighlight: (v) => setState(() => _focused = v),
-        actions: <Type, Action<Intent>>{
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.onTap?.call();
-              return null;
-            },
+      child: GlassFocusable(
+        enabled: true,
+        onActivate: widget.onTap,
+        radius: 0,
+        onFocusRing: (v) => setState(() => _focused = v),
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTap: widget.onTap,
+            child: row,
           ),
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
-          onTap: widget.onTap,
-          child: row,
         ),
       ),
     );

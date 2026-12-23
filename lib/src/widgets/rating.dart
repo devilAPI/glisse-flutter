@@ -84,10 +84,10 @@ class _GlassRatingState extends State<GlassRating> with TickerProviderStateMixin
   double get _step => widget.allowHalf ? 0.5 : 1;
   double get _width => widget.count * widget.size + (widget.count - 1) * widget.spacing;
 
-  List<GlassSpring> _springs(int count) => [
-    for (var i = 0; i < count; i++)
-      GlassSpring(vsync: this, value: 1, stiffness: 520, damping: 13)..reduceMotion = _reduceMotion,
-  ];
+  GlassSpring _spring() =>
+      GlassSpring(vsync: this, value: 1, stiffness: 520, damping: 13)..reduceMotion = _reduceMotion;
+
+  List<GlassSpring> _springs(int count) => [for (var i = 0; i < count; i++) _spring()];
 
   @override
   void didChangeDependencies() {
@@ -102,10 +102,16 @@ class _GlassRatingState extends State<GlassRating> with TickerProviderStateMixin
   void didUpdateWidget(GlassRating oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.count != widget.count) {
-      for (final spring in _pops) {
+      // Stars already there keep their springs; only new ones are made, and
+      // only the ones let go are disposed.
+      final next = <GlassSpring>[];
+      for (var i = 0; i < widget.count; i++) {
+        next.add(i < _pops.length ? _pops[i] : _spring());
+      }
+      for (final spring in _pops.skip(next.length)) {
         spring.dispose();
       }
-      _pops = _springs(widget.count);
+      _pops = next;
       _motion = Listenable.merge(_pops);
     }
     if (!_enabled) _dragging = false;

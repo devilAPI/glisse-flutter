@@ -31,6 +31,8 @@ class GlassProgressBar extends StatefulWidget {
 
 class _GlassProgressBarState extends State<GlassProgressBar> with TickerProviderStateMixin {
   late final GlassSpring _progress = GlassSpring(vsync: this, value: widget.value ?? 0, stiffness: 180, damping: 26);
+  // Merged once; the painter takes it rather than merging per rebuild.
+  late final Listenable _repaint = Listenable.merge([_progress, _sweep]);
   late final AnimationController _sweep = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
@@ -82,6 +84,7 @@ class _GlassProgressBarState extends State<GlassProgressBar> with TickerProvider
             fill: widget.color ?? theme.fill,
             progress: _progress,
             sweep: value == null ? _sweep : null,
+            repaint: _repaint,
           ),
         ),
       ),
@@ -90,8 +93,13 @@ class _GlassProgressBarState extends State<GlassProgressBar> with TickerProvider
 }
 
 class _BarPainter extends CustomPainter {
-  _BarPainter({required this.rail, required this.fill, required this.progress, required this.sweep})
-    : super(repaint: Listenable.merge([progress, if (sweep != null) sweep]));
+  _BarPainter({
+    required this.rail,
+    required this.fill,
+    required this.progress,
+    required this.sweep,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
   final Color rail;
   final Color fill;
@@ -146,7 +154,14 @@ class _BarPainter extends CustomPainter {
 /// turning, each fading behind it.
 class GlassActivityIndicator extends StatefulWidget {
   /// Creates an activity indicator of [spokes] spokes.
-  const GlassActivityIndicator({super.key, this.radius = 10, this.color, this.animating = true, this.spokes = 8});
+  const GlassActivityIndicator({
+    super.key,
+    this.radius = 10,
+    this.color,
+    this.animating = true,
+    this.spokes = 8,
+    this.label = 'Loading',
+  });
 
   /// The size of the indicator, from centre to tip, in logical pixels.
   final double radius;
@@ -159,6 +174,9 @@ class GlassActivityIndicator extends StatefulWidget {
 
   /// How many spokes it has.
   final int spokes;
+
+  /// Names the indicator for assistive technology.
+  final String label;
 
   @override
   State<GlassActivityIndicator> createState() => _GlassActivityIndicatorState();
@@ -191,7 +209,9 @@ class _GlassActivityIndicatorState extends State<GlassActivityIndicator> with Si
     final theme = GlassTheme.of(context);
     final color = widget.color ?? (theme.isDark ? const Color(0xFFEBEBF5) : const Color(0xFF3C3C43));
     return Semantics(
-      label: 'Loading',
+      label: widget.label,
+      // A live region only while it turns; a stopped one is just read.
+      liveRegion: widget.animating,
       child: SizedBox.square(
         dimension: widget.radius * 2,
         child: CustomPaint(painter: _SpokesPainter(color: color, spokes: widget.spokes, turn: _turn)),
@@ -241,6 +261,8 @@ class GlassProgressRing extends StatefulWidget {
     this.strokeWidth = 4,
     this.color,
     this.child,
+    this.mode = GlassMode.auto,
+    this.semanticLabel,
   });
 
   /// From 0 to 1.
@@ -257,6 +279,12 @@ class GlassProgressRing extends StatefulWidget {
 
   /// Shown in the middle, such as a stop glyph or a percentage.
   final Widget? child;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
+  /// Names the ring for assistive technology.
+  final String? semanticLabel;
 
   @override
   State<GlassProgressRing> createState() => _GlassProgressRingState();
@@ -287,10 +315,12 @@ class _GlassProgressRingState extends State<GlassProgressRing> with SingleTicker
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
     return Semantics(
+      container: true,
+      label: widget.semanticLabel,
       value: '${(widget.value.clamp(0.0, 1.0) * 100).round()}%',
       child: LiquidGlassBox(
         radius: double.infinity,
-        style: themedGlass(theme),
+        style: themedGlass(theme).copyWith(mode: widget.mode),
         child: SizedBox.square(
           dimension: widget.size,
           child: CustomPaint(

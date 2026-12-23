@@ -24,6 +24,7 @@ class GlassColorSwatches extends StatefulWidget {
     this.size = 28,
     this.spacing = 12,
     this.labels,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -47,6 +48,9 @@ class GlassColorSwatches extends StatefulWidget {
 
   /// What a screen reader calls each colour. Defaults to its hex code.
   final List<String>? labels;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// The group's label.
   final String? semanticLabel;
@@ -243,7 +247,7 @@ class _SwatchState extends State<_Swatch> with TickerProviderStateMixin {
 
     final disc = LiquidGlassBox(
       radius: double.infinity,
-      style: themedGlass(theme, tint: widget.color),
+      style: themedGlass(theme, tint: widget.color).copyWith(mode: widget.mode),
       child: SizedBox.square(dimension: size),
     );
     Widget swatch = AnimatedBuilder(

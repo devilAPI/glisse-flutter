@@ -50,9 +50,12 @@ class ContentImageCache {
   ui.Image get(Object key, Size size, double pixelRatio, void Function(Canvas canvas) draw) {
     final image = _image;
     if (image != null && _key == key) return image;
+    // Recorded before the old one is let go, so a record that throws leaves
+    // the old image intact rather than disposed and still shown.
+    final recorded = recordImage(size, pixelRatio, draw);
     image?.dispose();
     _key = key;
-    return _image = recordImage(size, pixelRatio, draw);
+    return _image = recorded;
   }
 
   /// Lets go of the image.

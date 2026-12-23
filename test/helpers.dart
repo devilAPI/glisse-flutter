@@ -43,8 +43,12 @@ Future<void> _loadFonts() async {
   if (_fontsLoaded) return;
   _fontsLoaded = true;
   final root = Platform.environment['FLUTTER_ROOT'];
-  if (root == null) return;
+  if (root == null) {
+    _warnFontsMissing();
+    return;
+  }
   final dir = '$root/bin/cache/artifacts/material_fonts';
+  var loadedAny = false;
   Future<void> load(String family, List<String> files) async {
     final loader = FontLoader(family);
     var any = false;
@@ -56,10 +60,27 @@ Future<void> _loadFonts() async {
       any = true;
     }
     if (any) await loader.load();
+    loadedAny = loadedAny || any;
   }
 
   await load('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+  if (!loadedAny) _warnFontsMissing();
+}
+
+/// Warns, prominently, when [_loadFonts] could not load the real fonts, so
+/// golden mismatches on this machine are explainable.
+void _warnFontsMissing() {
+  final root = Platform.environment['FLUTTER_ROOT'];
+  // ignore: avoid_print
+  print(
+    '======================================================================\n'
+    'WARNING: Roboto / MaterialIcons could not be loaded'
+    '${root == null ? " (FLUTTER_ROOT is not set)" : " from $root"}.\n'
+    'Goldens will render with the test font (boxes), and may differ from\n'
+    'the checked-in goldens. This machine is not golden-reproducible.\n'
+    '======================================================================',
+  );
 }
 
 /// Loads the shader and fonts, and sizes the test view.

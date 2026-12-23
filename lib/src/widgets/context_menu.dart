@@ -230,8 +230,17 @@ const double _gap = 10;
 
 /// Which side of the preview the menu took, for it to grow from there.
 class _Placement {
-  bool above = false;
-  bool fromLeft = true;
+  const _Placement({this.above = false, this.fromLeft = true});
+
+  final bool above;
+  final bool fromLeft;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Placement && other.above == above && other.fromLeft == fromLeft;
+
+  @override
+  int get hashCode => Object.hash(above, fromLeft);
 }
 
 class _ContextOverlay extends StatefulWidget {
@@ -247,7 +256,7 @@ class _ContextOverlayState extends State<_ContextOverlay> {
   final Map<int, GlobalKey> _rowKeys = {};
   final Map<int, FocusNode> _focusNodes = {};
   final FocusNode _root = FocusNode(debugLabel: 'GlassContextMenu');
-  final _Placement _placement = _Placement();
+  _Placement _placement = const _Placement();
   int? _pointer;
   int? _lit;
   int? _focusVisible;
@@ -405,7 +414,10 @@ class _ContextOverlayState extends State<_ContextOverlay> {
         final dim = (theme.isDark ? const Color(0x59000000) : const Color(0x26000000));
         Widget layer = ColoredBox(color: dim.withValues(alpha: dim.a * t));
         if (t > 0.001 && theme.blursBackdrops) {
-          layer = BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 12 * t, sigmaY: 12 * t), child: layer);
+          // The blur settles at full strength as soon as it appears: an
+          // animated sigma would re-filter the whole screen every frame.
+          // Only the dim over it fades, which reads nearly the same.
+          layer = BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: layer);
         }
         return layer;
       },
@@ -472,6 +484,16 @@ class _ContextOverlayState extends State<_ContextOverlay> {
                   padding: media.padding + EdgeInsets.only(bottom: media.viewInsets.bottom),
                   menuWidth: menu.widget.menuWidth,
                   placement: _placement,
+                  onPlacement: (placement) {
+                    // Layout runs outside build, so the new value can't be
+                    // spread by a setState from here; park it and rebuild in
+                    // the next frame so the corner scale sees it too.
+                    if (_placement == placement) return;
+                    _placement = placement;
+                    SchedulerBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) setState(() {});
+                    });
+                  },
                 ),
                 children: [
                   LayoutId(id: _Slot.preview, child: preview),
@@ -621,6 +643,7 @@ class _ContextLayout extends MultiChildLayoutDelegate {
     required this.padding,
     required this.menuWidth,
     required this.placement,
+    required this.onPlacement,
   }) : super(relayout: shown);
 
   final Rect anchor;
@@ -628,6 +651,7 @@ class _ContextLayout extends MultiChildLayoutDelegate {
   final EdgeInsets padding;
   final double menuWidth;
   final _Placement placement;
+  final ValueChanged<_Placement> onPlacement;
 
   @override
   void performLayout(Size size) {
@@ -683,9 +707,8 @@ class _ContextLayout extends MultiChildLayoutDelegate {
     var menuY = above ? at.dy - lift - _gap - menu.height : at.dy + preview.height + lift + _gap;
     menuY = menuY.clamp(top, math.max(top, bottom - menu.height)).toDouble();
     positionChild(_Slot.menu, Offset(menuX, menuY));
-    placement
-      ..above = above
-      ..fromLeft = fromLeft;
+    // A fresh value each layout, so a later one can be told apart from it.
+    onPlacement(_Placement(above: above, fromLeft: fromLeft));
   }
 
   @override
@@ -717,7 +740,7 @@ class _CornerScale extends SingleChildRenderObjectWidget {
 }
 
 class _RenderCornerScale extends RenderProxyBox {
-  _RenderCornerScale(this._scale, this.placement);
+  _RenderCornerScale(this._scale, this._placement);
 
   double _scale;
   set scale(double value) {
@@ -726,10 +749,15 @@ class _RenderCornerScale extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  _Placement placement;
+  _Placement _placement;
+  set placement(_Placement value) {
+    if (value == _placement) return;
+    _placement = value;
+    markNeedsPaint();
+  }
 
   Matrix4 get _transform {
-    final origin = Offset(placement.fromLeft ? 0 : size.width, placement.above ? size.height : 0);
+    final origin = Offset(_placement.fromLeft ? 0 : size.width, _placement.above ? size.height : 0);
     return Matrix4.translationValues(origin.dx, origin.dy, 0)
       ..multiply(Matrix4.diagonal3Values(_scale, _scale, 1))
       ..multiply(Matrix4.translationValues(-origin.dx, -origin.dy, 0));

@@ -52,7 +52,6 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
   final List<GlassSpring> _scales = [];
   final List<GlassSpring> _bounces = [];
   int _hovered = -1;
-  late Listenable _motion;
 
   @override
   void initState() {
@@ -87,7 +86,6 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
       _bounces.removeLast().dispose();
     }
     if (_hovered >= widget.items.length) _hovered = -1;
-    _motion = Listenable.merge([..._scales, ..._bounces]);
   }
 
   @override
@@ -149,14 +147,14 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
         onHorizontalDragUpdate: (d) => _point(d.localPosition.dx),
         onHorizontalDragEnd: (_) => _leave(),
         onHorizontalDragCancel: _leave,
-        child: AnimatedBuilder(
-          animation: _motion,
-          builder: (context, _) {
+        child: Builder(
+          builder: (context) {
             final icons = <Widget>[];
             for (var i = 0; i < widget.items.length; i++) {
               final item = widget.items[i];
-              final s = size * _scales[i].value;
               if (i > 0) icons.add(SizedBox(width: widget.spacing));
+              // Each icon listens to its own springs alone, so a tick or a
+              // hover repaints geometry, not every icon's subtree.
               icons.add(
                 Semantics(
                   button: true,
@@ -167,45 +165,52 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
                     onTap: () => _open(i),
                     child: MouseRegion(
                       cursor: SystemMouseCursors.click,
-                      child: SizedBox(
-                        width: s,
-                        height: tallest + 22,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.bottomCenter,
-                          children: [
-                            Positioned(
-                              // The bounce rises above rest and lands on it, as on a floor.
-                              bottom: _pad - math.min(0.0, _bounces[i].value),
-                              child: SizedBox.square(dimension: s, child: FittedBox(child: item.icon)),
-                            ),
-                            if (item.running)
-                              Positioned(
-                                bottom: 2,
-                                child: Container(
-                                  width: 4,
-                                  height: 4,
-                                  decoration: BoxDecoration(color: theme.foreground, shape: BoxShape.circle),
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([_scales[i], _bounces[i]]),
+                        child: FittedBox(child: item.icon),
+                        builder: (context, icon) {
+                          final s = size * _scales[i].value;
+                          return SizedBox(
+                            width: s,
+                            height: tallest + 22,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.bottomCenter,
+                              children: [
+                                Positioned(
+                                  // The bounce rises above rest and lands on it, as on a floor.
+                                  bottom: _pad - math.min(0.0, _bounces[i].value),
+                                  child: SizedBox.square(dimension: s, child: icon),
                                 ),
-                              ),
-                            if (_hovered == i)
-                              Positioned(
-                                bottom: _pad + s + 8,
-                                child: IgnorePointer(
-                                  child: Glass(
-                                    borderRadius: 10,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                    child: Text(
-                                      item.label,
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: base.copyWith(color: theme.foreground, fontSize: 12),
+                                if (item.running)
+                                  Positioned(
+                                    bottom: 2,
+                                    child: Container(
+                                      width: 4,
+                                      height: 4,
+                                      decoration: BoxDecoration(color: theme.foreground, shape: BoxShape.circle),
                                     ),
                                   ),
-                                ),
-                              ),
-                          ],
-                        ),
+                                if (_hovered == i)
+                                  Positioned(
+                                    bottom: _pad + s + 8,
+                                    child: IgnorePointer(
+                                      child: Glass(
+                                        borderRadius: 10,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        child: Text(
+                                          item.label,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: base.copyWith(color: theme.foreground, fontSize: 12),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),

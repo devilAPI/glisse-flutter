@@ -21,6 +21,7 @@ class GlassCheckbox extends StatefulWidget {
     required this.onChanged,
     this.tristate = false,
     this.activeColor,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -37,6 +38,9 @@ class GlassCheckbox extends StatefulWidget {
 
   /// The fill when checked. Defaults to the theme's accent.
   final Color? activeColor;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the control for assistive technology.
   final String? semanticLabel;
@@ -73,8 +77,10 @@ class _GlassCheckboxState extends State<GlassCheckbox> with TickerProviderStateM
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) {
       _fill.set(_on ? 1 : 0);
-      // A new mark draws in from nothing; an old one wipes out quickly.
-      if (_on && oldWidget.value != false) _draw.set(0, instant: true);
+      // A mark turning into another kind — dash to tick — draws in from
+      // nothing; from unchecked the tick springs up from 0 anyway, and an
+      // old one wipes out quickly.
+      if (widget.value == true && oldWidget.value == null) _draw.set(0, instant: true);
       _draw.set(_on ? 1 : 0);
     }
   }
@@ -107,7 +113,7 @@ class _GlassCheckboxState extends State<GlassCheckbox> with TickerProviderStateM
         final t = _fill.value.clamp(0.0, 1.0);
         return LiquidGlassBox(
           radius: 7,
-          style: themedGlass(theme, tint: Color.lerp(theme.glass, active, t)),
+          style: themedGlass(theme, tint: Color.lerp(theme.glass, active, t)).copyWith(mode: widget.mode),
           child: SizedBox.square(
             dimension: _box,
             child: CustomPaint(
@@ -251,6 +257,7 @@ class GlassRadio<T> extends StatefulWidget {
     required this.groupValue,
     required this.onChanged,
     this.activeColor,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -267,6 +274,9 @@ class GlassRadio<T> extends StatefulWidget {
 
   /// The fill when selected. Defaults to the theme's accent.
   final Color? activeColor;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the control for assistive technology.
   final String? semanticLabel;
@@ -327,7 +337,7 @@ class _GlassRadioState<T> extends State<GlassRadio<T>> with TickerProviderStateM
         final dot = _dot.value.clamp(0.0, 1.4);
         return LiquidGlassBox(
           radius: double.infinity,
-          style: themedGlass(theme, tint: Color.lerp(theme.glass, active, t)),
+          style: themedGlass(theme, tint: Color.lerp(theme.glass, active, t)).copyWith(mode: widget.mode),
           child: SizedBox.square(
             dimension: _box,
             child: CustomPaint(

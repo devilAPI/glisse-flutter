@@ -116,6 +116,7 @@ class _GlassSidebarState extends State<GlassSidebar> with SingleTickerProviderSt
             button: true,
             selected: selected,
             label: item.label,
+            onTap: () => widget.onSelected(i),
             excludeSemantics: true,
             child: MouseRegion(
               cursor: SystemMouseCursors.click,

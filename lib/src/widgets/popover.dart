@@ -57,6 +57,7 @@ class GlassPopover extends StatefulWidget {
     this.width,
     this.padding = const EdgeInsets.all(14),
     this.radius = 22,
+    this.semanticLabel = 'Popover',
     this.onOpenChanged,
   });
 
@@ -91,6 +92,10 @@ class GlassPopover extends StatefulWidget {
   /// The card's corner radius, in logical px.
   final double radius;
 
+  /// Names the popover's card for assistive technology, scoping the route
+  /// to it while it's open.
+  final String semanticLabel;
+
   /// Called with true when the card opens and false when it closes.
   final ValueChanged<bool>? onOpenChanged;
 
@@ -107,6 +112,7 @@ class _GlassPopoverState extends State<GlassPopover> with SingleTickerProviderSt
   late final GlassSpring _open = GlassSpring(vsync: this, stiffness: 600, damping: 46);
   OverlayEntry? _entry;
   bool _above = false;
+  bool _notifiedOpen = false;
 
   @override
   void initState() {
@@ -146,11 +152,16 @@ class _GlassPopoverState extends State<GlassPopover> with SingleTickerProviderSt
   void dispose() {
     _controller.removeListener(_changed);
     _own?.dispose();
+    // Removed while open: the last word on it is that it closed.
+    if (_entry != null && _notifiedOpen) widget.onOpenChanged?.call(false);
     _removeEntry();
     _open.dispose();
     super.dispose();
   }
 
+  /// Takes the card's overlay entry down at once. A card caught mid-animation
+  /// stops where it is; there's no closing spring from here, so unmounting
+  /// while one runs cuts it short.
   void _removeEntry() {
     _entry?.remove();
     _entry?.dispose();
@@ -168,6 +179,7 @@ class _GlassPopoverState extends State<GlassPopover> with SingleTickerProviderSt
       _settled();
     }
     widget.onOpenChanged?.call(_controller.isOpen);
+    _notifiedOpen = _controller.isOpen;
   }
 
   void _settled() {
@@ -234,19 +246,25 @@ class _GlassPopoverState extends State<GlassPopover> with SingleTickerProviderSt
               },
               child: Focus(
                 autofocus: true,
-                child: AnimatedBuilder(
-                  animation: _open,
-                  child: card,
-                  builder: (context, child) {
-                    final t = _open.value;
-                    return IgnorePointer(
-                      ignoring: !_controller.isOpen,
-                      child: Opacity(
-                        opacity: (t / 0.3).clamp(0.0, 1.0),
-                        child: Transform.scale(alignment: follower, scale: 0.6 + 0.4 * t, child: child),
-                      ),
-                    );
-                  },
+                child: Semantics(
+                  scopesRoute: true,
+                  namesRoute: true,
+                  explicitChildNodes: true,
+                  label: widget.semanticLabel,
+                  child: AnimatedBuilder(
+                    animation: _open,
+                    child: card,
+                    builder: (context, child) {
+                      final t = _open.value;
+                      return IgnorePointer(
+                        ignoring: !_controller.isOpen,
+                        child: Opacity(
+                          opacity: (t / 0.3).clamp(0.0, 1.0),
+                          child: Transform.scale(alignment: follower, scale: 0.6 + 0.4 * t, child: child),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

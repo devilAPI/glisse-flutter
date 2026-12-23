@@ -22,7 +22,17 @@ class GlassToastController {
   bool get isShowing => !_closed.isCompleted;
 
   /// Sends it back up and away.
-  void dismiss() => _state?._dismiss();
+  void dismiss() {
+    final state = _state;
+    if (state == null) {
+      // Not built yet: it leaves as soon as it is.
+      _dismissed = true;
+    } else {
+      state._dismiss();
+    }
+  }
+
+  bool _dismissed = false;
 
   void _finish() {
     if (!_closed.isCompleted) _closed.complete();
@@ -48,6 +58,16 @@ GlassToastController showGlassToast(
   final carried = GlassOverlayContext.of(context);
   final overlay = Overlay.of(context, rootOverlay: true);
   late final OverlayEntry entry;
+  var removed = false;
+  void gone() {
+    if (removed) return;
+    removed = true;
+    if (entry.mounted) entry.remove();
+    entry.dispose();
+    if (identical(_current, controller)) _current = null;
+    controller._finish();
+  }
+
   entry = OverlayEntry(
     builder:
         (context) => carried.wrap(
@@ -57,12 +77,7 @@ GlassToastController showGlassToast(
             icon: icon,
             duration: duration,
             onTap: onTap,
-            onGone: () {
-              entry.remove();
-              entry.dispose();
-              if (identical(_current, controller)) _current = null;
-              controller._finish();
-            },
+            onGone: gone,
           ),
         ),
   );
@@ -107,7 +122,12 @@ class _GlassToastState extends State<_GlassToast> with TickerProviderStateMixin 
     _shown.addListener(_check);
     _timer = Timer(widget.duration, _dismiss);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_leaving) _shown.set(1);
+      if (!mounted) return;
+      if (widget.controller._dismissed) {
+        _dismiss();
+      } else if (!_leaving) {
+        _shown.set(1);
+      }
     });
   }
 
@@ -125,6 +145,12 @@ class _GlassToastState extends State<_GlassToast> with TickerProviderStateMixin 
     if (identical(widget.controller._state, this)) widget.controller._state = null;
     _shown.dispose();
     _drag.dispose();
+    // Taken down with the overlay before it could leave: it's gone all the same.
+    if (!_gone) {
+      _gone = true;
+      if (identical(_current, widget.controller)) _current = null;
+      widget.controller._finish();
+    }
     super.dispose();
   }
 

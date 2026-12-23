@@ -62,8 +62,9 @@ class LensSpec {
   final double blur;
 
   /// Carried over from Glisse's lens options, where it marks a lens that
-  /// paints its own rim light. Nothing reads it yet: the shader always
-  /// lights the rim from the draw's [LensLight].
+  /// paints its own rim light. Currently unused: nothing reads it, and the
+  /// shader always lights the rim from the draw's [LensLight]. Kept for API
+  /// compatibility with Glisse's options.
   final bool paintsLight;
 
   /// The strength on a dark page, if it differs.
@@ -78,7 +79,6 @@ class LensSpec {
     maxDepth: 36,
     relative: true,
     bezel: true,
-    paintsLight: true,
   );
 
   /// A switch's lifted thumb, after Aave's switch.
@@ -138,20 +138,33 @@ class LensSpec {
     darkStrength,
   );
 
-  /// A copy with the given [strength], [dispersion] or [blur] replaced.
-  LensSpec copyWith({double? strength, double? dispersion, double? blur}) => LensSpec(
+  /// A copy with the given fields replaced.
+  LensSpec copyWith({
+    double? strength,
+    double? dispersion,
+    double? depth,
+    double? dome,
+    double? splay,
+    bool? relative,
+    bool? bezel,
+    double? maxDepth,
+    bool? ink,
+    double? blur,
+    bool? paintsLight,
+    double? darkStrength,
+  }) => LensSpec(
     strength: strength ?? this.strength,
     dispersion: dispersion ?? this.dispersion,
-    depth: depth,
-    dome: dome,
-    splay: splay,
-    relative: relative,
-    bezel: bezel,
-    maxDepth: maxDepth,
-    ink: ink,
+    depth: depth ?? this.depth,
+    dome: dome ?? this.dome,
+    splay: splay ?? this.splay,
+    relative: relative ?? this.relative,
+    bezel: bezel ?? this.bezel,
+    maxDepth: maxDepth ?? this.maxDepth,
+    ink: ink ?? this.ink,
     blur: blur ?? this.blur,
-    paintsLight: paintsLight,
-    darkStrength: darkStrength,
+    paintsLight: paintsLight ?? this.paintsLight,
+    darkStrength: darkStrength ?? this.darkStrength,
   );
 }
 
@@ -262,7 +275,16 @@ final Map<(double, double), ({double radius, double scale})> _arcs = {};
   final key = ((sag * 100).roundToDouble() / 100, (half * 100).roundToDouble() / 100);
   final hit = _arcs[key];
   if (hit != null) return hit;
-  if (_arcs.length >= 256) _arcs.clear();
+  if (_arcs.length >= 256) {
+    // Half the entries go, not all: a lens whose size animates shouldn't
+    // lose every arc it just made each time the memo fills.
+    var gone = 0;
+    for (final k in _arcs.keys.toList()) {
+      if (gone >= _arcs.length ~/ 2) break;
+      _arcs.remove(k);
+      gone++;
+    }
+  }
   return _arcs[key] = _arc(key.$1, key.$2);
 }
 
@@ -287,6 +309,7 @@ class GlassShaders {
   /// the next call tries again.
   static Future<ui.FragmentProgram?> load() {
     if (_program != null) return Future<ui.FragmentProgram?>.value(_program);
+    if (_loading == null) _error = null; // Trying again: the last failure no longer stands.
     return _loading ??= Future.wait<Object>([_fromAssets(), _decodeEmpty()]).then(
       (loaded) {
         final program = loaded[0] as ui.FragmentProgram;
@@ -297,8 +320,9 @@ class GlassShaders {
         return program;
       },
       onError: (Object error, StackTrace stack) {
-        _error = error;
+        // The next load() call tries again from scratch.
         _loading = null;
+        _error = error;
         FlutterError.reportError(
           FlutterErrorDetails(
             exception: error,
@@ -694,13 +718,7 @@ class LensDraw {
 /// A 1x1 clear image, bound when a draw samples nothing (every sampler must
 /// be bound).
 ui.Image get emptyImage =>
-    _empty ??= () {
-      // Loaded with the shader, which is needed before any draw that binds
-      // this; drawing it is the fallback where a draw comes first.
-      final recorder = ui.PictureRecorder();
-      ui.Canvas(recorder);
-      return recorder.endRecording().toImageSync(1, 1);
-    }();
+    _empty ??= ui.decodeImageFromPixelsSync(Uint8List(4), 1, 1, ui.PixelFormat.rgba8888);
 ui.Image? _empty;
 
 /// The affine map from local px to the uv of an image covering [imageRect]

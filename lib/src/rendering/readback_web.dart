@@ -33,23 +33,28 @@ extension type _ImageData._(JSObject _) implements JSObject {
   external JSUint8ClampedArray get data;
 }
 
-/// Draws one red pixel on a canvas of its own and reads it back. A browser
-/// that blocks reading canvases back (to resist fingerprinting) hands back
-/// blank or random pixels instead; one that only adds noise, as Brave does,
-/// still reads as red.
+/// Draws a 4x4 block of red on a canvas of its own and reads it back. A
+/// browser that blocks reading canvases back (to resist fingerprinting)
+/// hands back blank or random pixels instead; one that only adds noise, as
+/// Brave does, still reads as red. Most of the block must be red, so one
+/// odd pixel out of sixteen doesn't hide a browser that can read.
 bool canReadPixelsBack() {
   try {
     final canvas =
         _document.createElement('canvas')
-          ..width = 1
-          ..height = 1;
+          ..width = 4
+          ..height = 4;
     final context = canvas.getContext('2d');
     if (context == null) return false;
     context
       ..fillStyle = 'rgb(255, 0, 0)'.toJS
-      ..fillRect(0, 0, 1, 1);
-    final pixel = context.getImageData(0, 0, 1, 1).data.toDart;
-    return pixel.length >= 4 && pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60 && pixel[3] > 200;
+      ..fillRect(0, 0, 4, 4);
+    final pixels = context.getImageData(0, 0, 4, 4).data.toDart;
+    var red = 0;
+    for (var i = 0; i + 3 < pixels.length; i += 4) {
+      if (pixels[i] > 200 && pixels[i + 1] < 60 && pixels[i + 2] < 60 && pixels[i + 3] > 200) red++;
+    }
+    return red * 2 > pixels.length ~/ 4;
   } catch (_) {
     return false;
   }

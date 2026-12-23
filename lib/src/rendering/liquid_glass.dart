@@ -249,7 +249,9 @@ class RenderLiquidGlass extends RenderProxyBox {
   /// The [GlassBackdrop] copy to bend, if there is one.
   set backdrop(GlassBackdropController? value) {
     if (value == _backdrop) return;
-    if (attached) _unlisten();
+    // Unlistens even while detached, or a change made then would leave this
+    // listening on the old controller forever.
+    _unlisten();
     _backdrop = value;
     if (attached) _listen();
     markNeedsPaint();
@@ -267,6 +269,12 @@ class RenderLiquidGlass extends RenderProxyBox {
 
   ui.FragmentShader? _shader;
   ui.FragmentShader? _filterShader;
+
+  // The filters glass paints with, made anew only when what they filter
+  // changes: static glass paints the same one every frame.
+  ui.ImageFilter? _shaderFilter;
+  ui.ImageFilter? _frostFilter;
+  (double, double, double)? _frostFilterKey;
   final LayerHandle<ClipRRectLayer> _clipLayer = LayerHandle<ClipRRectLayer>();
   final LayerHandle<BackdropFilterLayer> _filterLayer = LayerHandle<BackdropFilterLayer>();
 
@@ -356,7 +364,9 @@ class RenderLiquidGlass extends RenderProxyBox {
       }
     }
     if (moved) markNeedsPaint();
-    _watch();
+    // Only glass somewhere a transform is watched keeps watching: glass
+    // that settled into a mode without one stops asking for frames.
+    if (now != null) _watch();
   }
 
   @override
@@ -381,9 +391,13 @@ class RenderLiquidGlass extends RenderProxyBox {
     _filterLayer.layer = null;
     _shader?.dispose();
     _filterShader?.dispose();
+    _shaderFilter?.dispose();
+    _frostFilter?.dispose();
     super.dispose();
   }
 
+  // Every paint path pushes a layer — a backdrop filter, or on the web at
+  // least the clip to the glass's shape — so glass always composites.
   @override
   bool get alwaysNeedsCompositing => true;
 
@@ -567,7 +581,9 @@ class RenderLiquidGlass extends RenderProxyBox {
       inverse: inverse,
       outerBackdrop: _outerLayerRect(),
     ).apply(shader, image: emptyImage);
-    final filter = ui.ImageFilter.shader(shader);
+    // Wraps the one filter shader, whose uniforms are rewritten above, so
+    // the same filter serves every frame.
+    final filter = _shaderFilter ??= ui.ImageFilter.shader(shader);
     // Clipped to the glass's shape, so glass whose backdrop it can't place
     // (see the shader) still keeps its shape.
     _clipLayer.layer = context.pushClipRRect(true, offset, Offset.zero & size, _rrect(Offset.zero & size), (
@@ -598,7 +614,13 @@ class RenderLiquidGlass extends RenderProxyBox {
       return;
     }
     final local = _rrect(Offset.zero & size);
-    final filter = frostFilter(sigma: _style.blur, saturation: _style.saturation, brightness: _style.brightness);
+    final key = (_style.blur, _style.saturation, _style.brightness);
+    if (key != _frostFilterKey) {
+      _frostFilter?.dispose();
+      _frostFilter = frostFilter(sigma: _style.blur, saturation: _style.saturation, brightness: _style.brightness);
+      _frostFilterKey = key;
+    }
+    final filter = _frostFilter!;
     _clipLayer.layer = context.pushClipRRect(true, offset, Offset.zero & size, local, (context, offset) {
       final layer = _filterLayer.layer ??= BackdropFilterLayer();
       layer.filter = filter;

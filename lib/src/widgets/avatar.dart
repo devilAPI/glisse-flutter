@@ -33,6 +33,7 @@ class GlassAvatar extends StatelessWidget {
     this.size = 40,
     this.status = GlassAvatarStatus.none,
     this.tint,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
   }) : assert(size > 0);
 
@@ -54,6 +55,9 @@ class GlassAvatar extends StatelessWidget {
 
   /// The glass's frost. Defaults to the theme's.
   final Color? tint;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Defaults to the initials.
   final String? semanticLabel;
@@ -105,7 +109,7 @@ class GlassAvatar extends StatelessWidget {
 
     Widget avatar = LiquidGlassBox(
       radius: double.infinity,
-      style: themedGlass(theme, tint: tint),
+      style: themedGlass(theme, tint: tint).copyWith(mode: mode),
       child: SizedBox.square(dimension: size, child: content),
     );
 
@@ -146,7 +150,8 @@ class GlassAvatar extends StatelessWidget {
     };
     return Semantics(
       container: true,
-      image: true,
+      // Only a picture is an image to assistive technology; initials aren't.
+      image: image != null,
       label: label,
       value: statusName,
       child: ExcludeSemantics(child: SizedBox.square(dimension: size, child: avatar)),
@@ -229,6 +234,7 @@ class GlassAvatarGroup extends StatelessWidget {
     this.max = 4,
     this.size = 40,
     this.overlap = 0.3,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
   }) : assert(max == null || max > 0),
        assert(overlap >= 0 && overlap < 1);
@@ -244,6 +250,9 @@ class GlassAvatarGroup extends StatelessWidget {
 
   /// How much each avatar covers the one before, as a share of [size].
   final double overlap;
+
+  /// How the "+N" tile's glass reads what is behind it.
+  final GlassMode mode;
 
   /// Names the group for assistive technology.
   final String? semanticLabel;
@@ -263,7 +272,7 @@ class GlassAvatarGroup extends StatelessWidget {
           child: ExcludeSemantics(
             child: LiquidGlassBox(
               radius: double.infinity,
-              style: themedGlass(theme),
+              style: themedGlass(theme).copyWith(mode: mode),
               child: SizedBox.square(
                 dimension: size,
                 child: Center(

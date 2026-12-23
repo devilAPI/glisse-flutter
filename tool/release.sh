@@ -38,7 +38,11 @@ flutter test
 # pub warns about uncommitted files, so commit the version before the dry run.
 (cd example && flutter pub get > /dev/null)
 git add pubspec.yaml example/pubspec.lock
-git diff --cached --quiet || git commit -m "Release $version"
+if ! git diff --cached -- pubspec.yaml | grep -q '^+version: '; then
+  echo "pubspec.yaml was already at version $version; refusing to tag the previous HEAD." >&2
+  exit 1
+fi
+git commit -m "Release $version"
 flutter pub publish --dry-run
 git tag -a "v$version" -m "glisse_flutter $version"
 git push origin HEAD "v$version"

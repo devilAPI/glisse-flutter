@@ -217,6 +217,11 @@ class GlassBackdropController extends ChangeNotifier {
   /// background's box, null when it can't tell) lets the copy cover only
   /// that, where copies are dear.
   void addUser({Object? reader, Rect? Function()? reads}) {
+    // A reader added twice would count twice while holding one entry.
+    if (reader != null && _readers.containsKey(reader)) {
+      if (reads != null) _readers[reader] = reads;
+      return;
+    }
     _users++;
     if (reader != null && reads != null) {
       _readers[reader] = reads;
@@ -317,7 +322,7 @@ class _CaptureBoundary extends SingleChildRenderObjectWidget {
 }
 
 /// A repaint boundary that copies itself after every frame in which anything
-/// under it changed: its layer is asked to add itself to the scene only then.
+/// under it changed: being a repaint boundary, it paints again only then.
 class RenderGlassCapture extends RenderProxyBox {
   /// Creates a boundary that copies itself for [controller] at [pixelRatio].
   RenderGlassCapture({required GlassBackdropController controller, required double pixelRatio, required bool enabled})
@@ -363,11 +368,12 @@ class RenderGlassCapture extends RenderProxyBox {
   @override
   bool get isRepaintBoundary => true;
 
+  // As a repaint boundary this paints again only when its subtree changed, so
+  // asking for a copy here captures only real changes, not every frame.
   @override
-  OffsetLayer updateCompositedLayer({required covariant OffsetLayer? oldLayer}) {
-    final layer = oldLayer is _CaptureLayer ? oldLayer : _CaptureLayer();
-    layer.onAddToScene = _requestCapture;
-    return layer;
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    _requestCapture();
   }
 
   // On the web a copy waits for the GPU to hand its pixels back, which can
@@ -420,11 +426,6 @@ class RenderGlassCapture extends RenderProxyBox {
       final whole = Offset.zero & size;
       final region = _controller._regionToCopy(whole, _pixelRatio);
       final image = layer.toImageSync(region ?? whole, pixelRatio: _pixelRatio);
-      _lastCost = watch.elapsed;
-      _sinceCopy
-        ..reset()
-        ..start();
-      _capturing = false;
       _controller._setImage(image, _pixelRatio, region);
     } catch (error, stack) {
       FlutterError.reportError(
@@ -436,6 +437,12 @@ class RenderGlassCapture extends RenderProxyBox {
         ),
       );
     } finally {
+      // Even a failed copy costs the wait it took, or the web would retry one
+      // every frame.
+      _lastCost = watch.elapsed;
+      _sinceCopy
+        ..reset()
+        ..start();
       _capturing = false;
     }
   }
@@ -450,17 +457,10 @@ class RenderGlassCapture extends RenderProxyBox {
 
   @override
   void dispose() {
+    _scheduled = false;
+    _rest?.cancel();
+    _rest = null;
     if (_controller._render == this) _controller._render = null;
     super.dispose();
-  }
-}
-
-class _CaptureLayer extends OffsetLayer {
-  VoidCallback? onAddToScene;
-
-  @override
-  void addToScene(ui.SceneBuilder builder) {
-    super.addToScene(builder);
-    onAddToScene?.call();
   }
 }

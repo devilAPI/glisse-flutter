@@ -10,6 +10,7 @@ import '../foundation/theme.dart';
 import '../rendering/content_lens.dart';
 import '../rendering/hit_padding.dart';
 import '../rendering/lens.dart';
+import '../rendering/liquid_glass.dart' show GlassMode;
 import '../rendering/shadows.dart';
 import 'thumb_frost.dart';
 
@@ -63,8 +64,11 @@ class GlassRangeSlider extends StatefulWidget {
     this.onChangeStart,
     this.onChangeEnd,
     this.activeColor,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.semanticFormatter,
+    this.startSemanticLabel = 'Start',
+    this.endSemanticLabel = 'End',
     this.focusNode,
     this.endFocusNode,
     this.autofocus = false,
@@ -95,11 +99,20 @@ class GlassRangeSlider extends StatefulWidget {
   /// The fill's colour. Defaults to the theme's accent.
   final Color? activeColor;
 
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
+
   /// Names the slider for assistive technology.
   final String? semanticLabel;
 
   /// Describes a value for assistive technology. Defaults to a percentage.
   final String Function(double value)? semanticFormatter;
+
+  /// Names the start knob for assistive technology.
+  final String startSemanticLabel;
+
+  /// Names the end knob for assistive technology.
+  final String endSemanticLabel;
 
   /// The start knob's focus node.
   final FocusNode? focusNode;
@@ -185,17 +198,29 @@ class _GlassRangeSliderState extends State<GlassRangeSlider> with TickerProvider
   @override
   void didUpdateWidget(GlassRangeSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // An own node handed over still serves the frame's build; it goes once
+    // that's done, letting go of focus first.
+    void handOver(FocusNode? own) {
+      if (own == null) return;
+      own.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) => own.dispose());
+    }
+
     if (oldWidget.focusNode != widget.focusNode && widget.focusNode != null) {
-      _ownStartFocus?.dispose();
+      handOver(_ownStartFocus);
       _ownStartFocus = null;
     }
     if (oldWidget.endFocusNode != widget.endFocusNode && widget.endFocusNode != null) {
-      _ownEndFocus?.dispose();
+      handOver(_ownEndFocus);
       _ownEndFocus = null;
     }
     if (!_enabled) {
       _active = null;
-      _dragging = false;
+      // Disabled mid-drag, the drag still ends for the range it reached.
+      if (_dragging) {
+        _dragging = false;
+        widget.onChangeEnd?.call(widget.values);
+      }
       _settle();
     }
   }
@@ -364,6 +389,8 @@ class _GlassRangeSliderState extends State<GlassRangeSlider> with TickerProvider
 
   void _jump(int knob, double progress) {
     if (!_enabled) return;
+    // A jump takes the knob it moves to the top, as a nudge does.
+    if (_top != knob) setState(() => _top = knob);
     final next = _with(knob, _snap(progress));
     widget.onChangeStart?.call(widget.values);
     _emit(next);
@@ -401,7 +428,7 @@ class _GlassRangeSliderState extends State<GlassRangeSlider> with TickerProvider
         container: true,
         slider: true,
         enabled: _enabled,
-        label: knob == 0 ? 'Start' : 'End',
+        label: knob == 0 ? widget.startSemanticLabel : widget.endSemanticLabel,
         value: _describe(progress),
         increasedValue: _describe(_steppedProgress(knob, 1)),
         decreasedValue: _describe(_steppedProgress(knob, -1)),
@@ -478,6 +505,7 @@ class _GlassRangeSliderState extends State<GlassRangeSlider> with TickerProvider
                         ThumbFrost(
                           rect: scaleAbout(_thumbAt(knob == 0 ? start : end), 0.6 + 0.4 * _lift[knob].value),
                           lift: _lift[knob].value,
+                          mode: widget.mode,
                         ),
                   ];
                   if (frosts.isEmpty) return const SizedBox.shrink();

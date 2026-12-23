@@ -9,7 +9,8 @@ import 'package:flutter/widgets.dart';
 /// cover the padding (most layouts with room around the control do).
 class HitPadding extends SingleChildRenderObjectWidget {
   /// Lets [child] take touches up to [padding] outside its box.
-  const HitPadding({super.key, required this.padding, super.child});
+  const HitPadding({super.key, required this.padding, super.child})
+    : assert(child != null, 'HitPadding needs a child to pass touches to');
 
   /// How far outside the child's box touches still reach it, in logical px.
   final EdgeInsets padding;

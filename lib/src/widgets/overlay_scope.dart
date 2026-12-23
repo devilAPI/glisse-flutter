@@ -13,6 +13,10 @@ import '../rendering/shadows.dart';
 /// Overlays are laid out above the page, outside any [GlassTheme] or
 /// [GlassBackdrop] the page set, so each overlay captures them when it opens
 /// and gives them to its own content.
+///
+/// What's captured is a snapshot: a theme change or a backdrop swap on the
+/// page after the overlay opened won't reach content the overlay already
+/// carries. It takes the change on its next open.
 class GlassOverlayContext {
   /// Captures what [context] gives glass: its theme, backdrop, text style and text direction.
   GlassOverlayContext.of(BuildContext context)

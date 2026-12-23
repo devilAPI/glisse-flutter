@@ -32,6 +32,7 @@ class GlassSlideToConfirm extends StatefulWidget {
     this.height = 56,
     this.activeColor,
     this.shimmer = true,
+    this.mode = GlassMode.auto,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -61,6 +62,9 @@ class GlassSlideToConfirm extends StatefulWidget {
 
   /// Whether the label shimmers. It never does under reduced motion.
   final bool shimmer;
+
+  /// How the glass reads what is behind it.
+  final GlassMode mode;
 
   /// Defaults to [label].
   final String? semanticLabel;
@@ -232,7 +236,7 @@ class _GlassSlideToConfirmState extends State<GlassSlideToConfirm> with TickerPr
         theme,
         // White in both themes, as iOS's slide to power off.
         tint: const Color.fromRGBO(255, 255, 255, 0.94),
-      ),
+      ).copyWith(mode: widget.mode),
       child: SizedBox.square(
         dimension: knobSize,
         child: Center(
@@ -331,7 +335,11 @@ class _GlassSlideToConfirmState extends State<GlassSlideToConfirm> with TickerPr
       },
     );
 
-    track = LiquidGlassBox(radius: double.infinity, style: themedGlass(theme), child: track);
+    track = LiquidGlassBox(
+      radius: double.infinity,
+      style: themedGlass(theme).copyWith(mode: widget.mode),
+      child: track,
+    );
     track = GestureDetector(
       excludeFromSemantics: true,
       behavior: HitTestBehavior.opaque,

@@ -85,6 +85,8 @@ class GlassDisclosure extends StatefulWidget {
 class _GlassDisclosureState extends State<GlassDisclosure> with SingleTickerProviderStateMixin {
   // 0 closed, 1 open.
   late final GlassSpring _open;
+  // Marks the body's subtree, to tell whether it holds focus as it closes.
+  final GlobalKey _bodyKey = GlobalKey();
   late bool _ownExpanded = widget.initiallyExpanded;
   bool _pressed = false;
   bool _hovered = false;
@@ -110,6 +112,7 @@ class _GlassDisclosureState extends State<GlassDisclosure> with SingleTickerProv
     super.didUpdateWidget(oldWidget);
     // Handed from controlled to its own state, it carries on as it was.
     if (oldWidget.expanded != null && widget.expanded == null) _ownExpanded = oldWidget.expanded!;
+    if (oldWidget.expanded == true && widget.expanded == false) _closeFocus();
     _open.set(_expanded ? 1 : 0);
     // A press can't finish once disabled; no setState, as this is a build.
     if (!widget.enabled) _pressed = false;
@@ -133,13 +136,36 @@ class _GlassDisclosureState extends State<GlassDisclosure> with SingleTickerProv
     final next = !_expanded;
     if (widget.expanded == null) setState(() => _ownExpanded = next);
     widget.onExpansionChanged?.call(next);
+    if (!next) _closeFocus();
     _open.set(_expanded ? 1 : 0);
+  }
+
+  // Closing while something inside the body has focus strands traversal,
+  // the body leaving it; the focus is handed back instead.
+  void _closeFocus() {
+    final focus = FocusManager.instance.primaryFocus;
+    final focusContext = focus?.context;
+    final body = _bodyKey.currentContext;
+    if (focus == null || focusContext == null || body == null) return;
+    var inside = false;
+    focusContext.visitAncestorElements((element) {
+      if (element == body) {
+        inside = true;
+        return false;
+      }
+      return true;
+    });
+    if (inside) focus.unfocus();
   }
 
   void _press(bool pressed) {
     if (_pressed == pressed || !mounted) return;
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       _pressed = pressed; // Mid-build: the build under way shows it.
+      // And the next build too, which this one can't schedule.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
       return;
     }
     setState(() => _pressed = pressed);
@@ -301,6 +327,8 @@ class _GlassDisclosureState extends State<GlassDisclosure> with SingleTickerProv
       if (widget.maintainState) {
         body = Offstage(offstage: !_wasShowing, child: TickerMode(enabled: _wasShowing, child: body));
       }
+      // Marks the subtree whose focus is handed back as the section closes.
+      body = KeyedSubtree(key: _bodyKey, child: body);
     }
 
     Widget section = Column(

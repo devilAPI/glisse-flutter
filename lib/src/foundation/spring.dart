@@ -139,6 +139,7 @@ class GlassSpring extends ChangeNotifier implements ValueListenable<double> {
 
   @override
   void dispose() {
+    if (_ticker.isActive) _ticker.stop();
     _ticker.dispose();
     super.dispose();
   }

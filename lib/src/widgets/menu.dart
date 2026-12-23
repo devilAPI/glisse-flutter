@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -96,6 +97,11 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
   Size _from = const Size(40, 40);
   bool _reduceMotion = false;
 
+  // The pointer of a tap that closed the menu through the scrim. Its tap-up
+  // lands on the trigger and would otherwise reopen the menu at once; a
+  // pointer-down that isn't that one clears it.
+  int? _swallowPointer;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -134,12 +140,18 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
   }
 
   void _open() {
+    if (_swallowPointer != null) {
+      // The tap that just closed the menu through the scrim is still going;
+      // its release on the trigger must not reopen it.
+      _swallowPointer = null;
+      return;
+    }
     final box = _triggerKey.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && box.hasSize) _from = box.size;
     setState(() => _phase = _Phase.open);
     if (_entry == null) {
       _entry = OverlayEntry(builder: (context) => _MenuOverlay(menu: this));
-      Overlay.of(context).insert(_entry!);
+      Overlay.of(context, rootOverlay: true).insert(_entry!);
     } else {
       _entry!.markNeedsBuild();
     }
@@ -180,12 +192,27 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
             final t = _unit(_morph.value);
             return Opacity(opacity: t == 0 ? 1 : 1 - _unit(t / 0.2), child: child);
           },
-          child: GlassButton(
-            key: _triggerKey,
-            focusNode: _triggerFocus,
-            icon: widget.icon ?? const GlassEllipsis(),
-            semanticLabel: widget.semanticLabel,
-            onPressed: () => open ? _close() : _open(),
+          child: Listener(
+            // A new tap on the trigger starts a fresh open: stop swallowing.
+            onPointerDown: (event) {
+              if (_swallowPointer != event.pointer) _swallowPointer = null;
+            },
+            onPointerUp: (event) {
+              // The release of the tap that closed the menu is still part of
+              // its gesture, so the tap that follows in the same dispatch
+              // must stay swallowed; clear it once that frame is done, so a
+              // keyboard open later isn't lost.
+              if (_swallowPointer == event.pointer) {
+                SchedulerBinding.instance.addPostFrameCallback((_) => _swallowPointer = null);
+              }
+            },
+            child: GlassButton(
+              key: _triggerKey,
+              focusNode: _triggerFocus,
+              icon: widget.icon ?? const GlassEllipsis(),
+              semanticLabel: widget.semanticLabel,
+              onPressed: () => open ? _close() : _open(),
+            ),
           ),
         ),
       ),
@@ -441,9 +468,12 @@ class _MenuOverlayState extends State<_MenuOverlay> with TickerProviderStateMixi
     final leaving = menu._phase == _Phase.leaving;
     final anchor = trailing ? Alignment.topRight : Alignment.topLeft;
 
+    // The rows are built once per overlay build and ride along as the
+    // builder's child, so the springs only repaint transforms and opacity.
     Widget card = AnimatedBuilder(
       animation: Listenable.merge([menu._morph, _scale, _x, _y]),
-      builder: (context, _) => _buildCard(theme, trailing, leaving),
+      child: _buildContent(theme),
+      builder: (context, rows) => _buildCard(theme, trailing, leaving, rows!),
     );
     if (menu._reduceMotion) {
       card = TweenAnimationBuilder<double>(
@@ -463,7 +493,10 @@ class _MenuOverlayState extends State<_MenuOverlay> with TickerProviderStateMixi
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.translucent,
-              onPointerDown: (_) => menu._close(restoreFocus: false),
+              onPointerDown: (event) {
+                menu._swallowPointer = event.pointer;
+                menu._close(restoreFocus: false);
+              },
             ),
           ),
           Positioned(
@@ -491,7 +524,7 @@ class _MenuOverlayState extends State<_MenuOverlay> with TickerProviderStateMixi
     );
   }
 
-  Widget _buildCard(GlassThemeData theme, bool trailing, bool leaving) {
+  Widget _buildCard(GlassThemeData theme, bool trailing, bool leaving, Widget rows) {
     final menu = _menu;
     final from = menu._from;
     final t = _unit(menu._morph.value);
@@ -501,11 +534,10 @@ class _MenuOverlayState extends State<_MenuOverlay> with TickerProviderStateMixi
     final contentOpacity = leaving ? _unit((t - 0.55) / 0.45) : _unit((t - 0.15) / 0.6);
     final blur = 6 * (1 - t);
 
-    Widget content = _buildContent(theme);
-    content = ImageFiltered(
+    Widget content = ImageFiltered(
       enabled: !settled && blur > 0.01,
       imageFilter: ui.ImageFilter.blur(sigmaX: math.max(blur, 0.01), sigmaY: math.max(blur, 0.01)),
-      child: content,
+      child: rows,
     );
     content = ClipPath(
       clipBehavior: settled ? Clip.none : Clip.antiAlias,

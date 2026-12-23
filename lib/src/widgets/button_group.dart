@@ -12,7 +12,13 @@ import 'pressable.dart';
 /// and the capsule swells and stretches under the finger as one piece.
 class GlassButtonGroup extends StatelessWidget {
   /// Creates a group of buttons in one capsule.
-  const GlassButtonGroup({super.key, required this.children, this.separators = false, this.height = 40});
+  const GlassButtonGroup({
+    super.key,
+    required this.children,
+    this.separators = false,
+    this.height = 40,
+    this.mode = GlassMode.auto,
+  });
 
   /// Usually [GlassButtonGroupItem]s.
   final List<Widget> children;
@@ -22,6 +28,9 @@ class GlassButtonGroup extends StatelessWidget {
 
   /// The capsule's height.
   final double height;
+
+  /// How the capsule's glass reads what is behind it.
+  final GlassMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +47,7 @@ class GlassButtonGroup extends StatelessWidget {
       child: GlassPressable(
         child: LiquidGlassBox(
           radius: height / 2,
-          style: themedGlass(theme),
+          style: themedGlass(theme).copyWith(mode: mode),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(height / 2),
             child: Padding(
@@ -105,6 +114,13 @@ class _GlassButtonGroupItemState extends State<GlassButtonGroupItem> {
   bool _hovered = false;
 
   bool get _enabled => widget.onPressed != null;
+
+  @override
+  void didUpdateWidget(GlassButtonGroupItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A press can't finish once disabled; this is a build, so no setState.
+    if (!_enabled) _pressed = false;
+  }
 
   @override
   Widget build(BuildContext context) {

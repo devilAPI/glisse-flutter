@@ -441,11 +441,10 @@ class GlassTheme extends InheritedWidget {
   static Brightness _ambientBrightness(BuildContext context) {
     final inherited = context.dependOnInheritedWidgetOfExactType<_GlassBrightness>();
     if (inherited != null) return inherited.brightness;
-    if (context.findAncestorWidgetOfExactType<Theme>() != null) return Theme.of(context).brightness;
-    final cupertino =
-        context.findAncestorWidgetOfExactType<CupertinoTheme>() != null
-            ? CupertinoTheme.maybeBrightnessOf(context)
-            : null;
+    // maybeOf registers the dependency itself, in one probe instead of two.
+    final material = Theme.maybeBrightnessOf(context);
+    if (material != null) return material;
+    final cupertino = CupertinoTheme.maybeBrightnessOf(context);
     if (cupertino != null) return cupertino;
     return MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.light;
   }
