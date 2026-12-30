@@ -125,8 +125,13 @@ class GlassBackdropController extends ChangeNotifier {
 
   ui.Image? _image;
   double _ratio = 1;
-  // Frosted versions of the copy, by their blur in quarter logical px.
-  final Map<int, ui.Image> _frosted = {};
+  // Frosted versions of the copy, by the copy and its blur in quarter logical
+  // px. Keyed by the copy too, so a backdrop copied in several parts frosts
+  // each part rather than only the first.
+  final Map<(ui.Image, int), ui.Image> _frosted = {};
+  // Frosts that cost more than a frame, and whether that has happened often
+  // enough to stop trying: see [frosted].
+  int _dearFrosts = 0;
   // How long frosting the latest copy took, which counts towards its cost.
   Duration _frostCost = Duration.zero;
   RenderGlassCapture? _render;
@@ -136,6 +141,10 @@ class GlassBackdropController extends ChangeNotifier {
 
   // Where the copy lies in the background's box, when it covers only part.
   Rect? _imageRect;
+  // On the web, the parts copied, each where its glass reads, so glass in
+  // opposite corners copies two small parts rather than the page between.
+  // The first is [_image]; the rest are only read through [pieceFor].
+  List<(Rect, ui.Image)> _pieces = const [];
   // What each glass reading the copy reads, in the background's box, by glass.
   final Map<Object, Rect? Function()> _readers = {};
   // Glass reading the copy that doesn't say where: the copy stays whole.
@@ -165,6 +174,26 @@ class GlassBackdropController extends ChangeNotifier {
     return box != null && box.hasSize ? Offset.zero & box.size : Rect.zero;
   }
 
+  /// The copy and where it lies in the background's box, for glass that
+  /// [reads] that rect: the part copied for it where the copy is in parts.
+  (ui.Image, Rect)? pieceFor(Rect reads) {
+    final image = this.image;
+    if (image == null) return null;
+    if (_pieces.length < 2) return (image, imageRect);
+    (Rect, ui.Image)? best;
+    var bestArea = -1.0;
+    for (final piece in _pieces) {
+      if (piece.$1.expandToInclude(reads) == piece.$1) return (piece.$2, piece.$1);
+      final overlap = piece.$1.intersect(reads);
+      final area = overlap.isEmpty ? 0.0 : overlap.width * overlap.height;
+      if (area > bestArea) {
+        bestArea = area;
+        best = piece;
+      }
+    }
+    return (best!.$2, best.$1);
+  }
+
   /// Whether the backdrop that made this is still around. Overlays can
   /// outlive the page whose backdrop they carry.
   bool get isActive => !_disposed;
@@ -172,21 +201,26 @@ class GlassBackdropController extends ChangeNotifier {
   /// The background's render box, for mapping glass into it.
   RenderBox? get renderBox => _render;
 
-  /// The copy, blurred by [sigma] logical px, made once per copy and shared
-  /// by every glass that frosts by that much. Glass samples it once per
-  /// pixel rather than blurring the copy itself, which costs it dozens.
-  ui.Image? frosted(double sigma) {
-    final image = this.image;
-    // On the web every copy is read back from the GPU, which stalls the page
-    // (in Firefox, about half a second for a screenful). Glass blurs the copy
-    // itself there, on the GPU, rather than wait for a frosted one.
-    if (image == null || sigma < 0.25 || kIsWeb) return image;
-    final key = (sigma * 4).round();
+  /// [of] — the copy, or the part of it that glass reads — blurred by [sigma]
+  /// logical px, made once per copy and shared by every glass that frosts by
+  /// that much. Glass samples it once per pixel rather than blurring the copy
+  /// itself, which costs it 7 to 23 taps.
+  ///
+  /// The web pays for this in a readback, which some browsers make dear: one
+  /// copy is still worth it, but a background that repaints every frame earns
+  /// a new copy each frame and would pay it every frame. After two frosts that
+  /// each cost more than a frame, glass there goes back to blurring the copy
+  /// itself, which is what it did before this was worth trying.
+  ui.Image? frosted(double sigma, {ui.Image? of}) {
+    final image = of ?? this.image;
+    if (image == null || sigma < 0.25) return image;
+    final key = (image, (sigma * 4).round());
     final hit = _frosted[key];
     if (hit != null) return hit;
+    if (_frostTooDear) return image;
     if (_frosted.length >= 4) _clearFrosted();
     final watch = Stopwatch()..start();
-    final deviation = key / 4 * _ratio;
+    final deviation = key.$2 / 4 * _ratio;
     final width = image.width;
     final height = image.height;
     final recorder = ui.PictureRecorder();
@@ -200,9 +234,13 @@ class GlassBackdropController extends ChangeNotifier {
     final picture = recorder.endRecording();
     final frosted = picture.toImageSync(width, height);
     picture.dispose();
-    _frostCost += watch.elapsed;
+    final cost = watch.elapsed;
+    _frostCost += cost;
+    if (kIsWeb && cost > const Duration(milliseconds: 8) && ++_dearFrosts >= 2) _frostTooDear = true;
     return _frosted[key] = frosted;
   }
+
+  bool _frostTooDear = false;
 
   void _clearFrosted() {
     for (final image in _frosted.values) {
@@ -240,56 +278,84 @@ class GlassBackdropController extends ChangeNotifier {
   /// Asks for a new copy if the latest doesn't cover [rect], in the
   /// background's box, as when glass moves off the part that was copied.
   void ensureCovers(Rect rect) {
-    final copied = _imageRect;
-    if (copied == null || _image == null) return;
+    if (_imageRect == null || _image == null) return;
     final box = _render;
     final inBox = box != null && box.hasSize ? rect.intersect(Offset.zero & box.size) : rect;
-    if (inBox.isEmpty || copied.expandToInclude(inBox) == copied) return;
+    if (inBox.isEmpty) return;
+    for (final piece in _pieces) {
+      if (piece.$1.expandToInclude(inBox) == piece.$1) return;
+    }
     _render?._requestCapture();
   }
 
-  // The part of [whole] to copy at [ratio]: what the glass reads, with room
-  // to move, on whole device px; null for all of it.
-  Rect? _regionToCopy(Rect whole, double ratio) {
+  // The parts of [whole] to copy at [ratio]: what each glass reads, with
+  // room to move, on whole device px, overlapping parts merged; null for all
+  // of it.
+  List<Rect>? _regionsToCopy(Rect whole, double ratio) {
     if (!_copyRegions || _unplaced > 0 || _readers.isEmpty) return null;
-    Rect? union;
+    final regions = <Rect>[];
     for (final reads in _readers.values) {
       final rect = reads();
       if (rect == null) return null;
-      union = union == null ? rect : union.expandToInclude(rect);
+      // Room for the glass to move a little before it needs another copy:
+      // by its short side, so a bar across the page doesn't take it all.
+      final room = (rect.shortestSide * 0.5).clamp(32.0, 128.0);
+      final grown = rect.inflate(room).intersect(whole);
+      if (grown.width <= 0 || grown.height <= 0) continue;
+      regions.add(
+        Rect.fromLTRB(
+          (grown.left * ratio).floorToDouble() / ratio,
+          (grown.top * ratio).floorToDouble() / ratio,
+          (grown.right * ratio).ceilToDouble() / ratio,
+          (grown.bottom * ratio).ceilToDouble() / ratio,
+        ).intersect(whole),
+      );
     }
-    // Room for the glass to move a little before it needs another copy.
-    final room = math.max(48.0, union!.longestSide * 0.5);
-    final grown = union.inflate(room).intersect(whole);
-    if (grown.width <= 0 || grown.height <= 0) return null;
+    if (regions.isEmpty) return null;
+    // Parts that overlap are copied as one.
+    for (var merged = true; merged;) {
+      merged = false;
+      for (var i = 0; i < regions.length && !merged; i++) {
+        for (var j = i + 1; j < regions.length; j++) {
+          if (regions[i].overlaps(regions[j])) {
+            regions[i] = regions[i].expandToInclude(regions.removeAt(j));
+            merged = true;
+            break;
+          }
+        }
+      }
+    }
     // Most of the page anyway: copying it all costs little more.
-    if (grown.width * grown.height > whole.width * whole.height * 0.5) return null;
-    final region = Rect.fromLTRB(
-      (grown.left * ratio).floorToDouble() / ratio,
-      (grown.top * ratio).floorToDouble() / ratio,
-      (grown.right * ratio).ceilToDouble() / ratio,
-      (grown.bottom * ratio).ceilToDouble() / ratio,
-    ).intersect(whole);
-    return region.isEmpty ? null : region;
+    final area = regions.fold(0.0, (sum, r) => sum + r.width * r.height);
+    if (area > whole.width * whole.height * 0.5) return null;
+    return regions;
   }
 
   /// Whether any glass is reading the copy.
   bool get hasUsers => _users > 0;
 
-  void _setImage(ui.Image image, double ratio, Rect? rect) {
+  void _setImage(ui.Image image, double ratio, Rect? rect, [List<(Rect, ui.Image)> pieces = const []]) {
     if (_disposed) {
       image.dispose();
+      for (final piece in pieces.skip(1)) {
+        piece.$2.dispose();
+      }
       return;
     }
     final old = _image;
+    final oldPieces = _pieces;
     _image = image;
     _imageRect = rect;
+    _pieces = pieces;
     _ratio = ratio;
     _frostCost = Duration.zero;
     _clearFrosted();
     notifyListeners();
     // A picture already recorded with the old copy keeps its own reference.
     old?.dispose();
+    for (final piece in oldPieces.skip(1)) {
+      piece.$2.dispose();
+    }
   }
 
   void _dispose() {
@@ -297,6 +363,10 @@ class GlassBackdropController extends ChangeNotifier {
     _clearFrosted();
     _image?.dispose();
     _image = null;
+    for (final piece in _pieces.skip(1)) {
+      piece.$2.dispose();
+    }
+    _pieces = const [];
     dispose();
   }
 }
@@ -423,9 +493,13 @@ class RenderGlassCapture extends RenderProxyBox {
     try {
       _capturing = true;
       final whole = Offset.zero & size;
-      final region = _controller._regionToCopy(whole, _pixelRatio);
-      final image = layer.toImageSync(region ?? whole, pixelRatio: _pixelRatio);
-      _controller._setImage(image, _pixelRatio, region);
+      final regions = _controller._regionsToCopy(whole, _pixelRatio);
+      final pieces = [
+        for (final region in regions ?? const <Rect>[]) (region, layer.toImageSync(region, pixelRatio: _pixelRatio)),
+      ];
+      final region = regions?.first;
+      final image = pieces.isEmpty ? layer.toImageSync(whole, pixelRatio: _pixelRatio) : pieces.first.$2;
+      _controller._setImage(image, _pixelRatio, region, pieces);
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(

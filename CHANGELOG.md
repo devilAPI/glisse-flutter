@@ -1,3 +1,11 @@
+## 0.6.1
+
+### Web
+
+* **Glass on the web samples its backdrop once a pixel, not 23 times.** A `GlassBackdrop` already keeps one frosted copy of its background for every glass that frosts by the same amount, so glass takes one sample a pixel instead of the 7 to 23 a blur costs. The web skipped that copy, because making it costs a readback there, and paid every tap on every pixel of every pane instead: measured in Chrome, 169 million pixels a second of 23-tap frost and not one of the cheap path. The shared copy is now made on the web too, which is about **22 times fewer texture fetches a frame** for the same pixels. Where reading back is dear and the background repaints every frame, glass goes back to blurring the copy itself after two frosts that each cost more than a frame, so nothing ends up worse than before.
+* **A backdrop copies only the parts its glass reads.** Glass in opposite corners of a page copies two small parts rather than everything between them, so less is read back each time they move.
+* **Each part of a copy is frosted on its own.** Glass reading one part samples that part's frost, instead of sampling another part's — the first part's, which is not where that glass is looking.
+
 ## 0.6.0
 
 * **The package is now `glisse_flutter`**, the name it is published under on pub.dev. Add it with `flutter pub add glisse_flutter` and import `package:glisse_flutter/glisse_flutter.dart`. Nothing else changed: every widget and parameter is the same as in 0.5.2.

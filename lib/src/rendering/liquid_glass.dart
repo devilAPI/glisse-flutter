@@ -531,7 +531,6 @@ class RenderLiquidGlass extends RenderProxyBox {
 
   void _paintCaptured(Canvas canvas, Offset offset) {
     final backdrop = _backdrop!;
-    final image = backdrop.image!;
     final box = backdrop.renderBox!;
     final shader = _shader ??= GlassShaders.create();
     if (shader == null) return;
@@ -540,11 +539,13 @@ class RenderLiquidGlass extends RenderProxyBox {
     _watch();
     // Moved off the part of the background that was copied, it asks for
     // another, and meanwhile bends the nearest of what was.
-    backdrop.ensureCovers(_readsThrough(transform));
-    final uv = uvFor(imageRect: backdrop.imageRect, transform: transform, localOffset: offset);
+    final reads = _readsThrough(transform);
+    backdrop.ensureCovers(reads);
+    final (image, imageRect) = backdrop.pieceFor(reads)!;
+    final uv = uvFor(imageRect: imageRect, transform: transform, localOffset: offset);
     // The backdrop's frosted copy, shared by all glass that frosts as much:
     // one sample a pixel here instead of dozens.
-    final frosted = backdrop.frosted(_frostOver(LensTexture.image));
+    final frosted = backdrop.frosted(_frostOver(LensTexture.image), of: image);
     _draw(
       rect: offset & size,
       texture: LensTexture.image,

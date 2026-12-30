@@ -13,6 +13,8 @@ This is a port of [Glisse](https://glisse.kelvinzhang.ca) ([source](https://gith
 
 **Try it in the browser: https://devilapi.github.io/glisse-flutter/**
 
+**On pub.dev: https://pub.dev/packages/glisse_flutter**
+
 ## Documentation
 
 - [Widget catalogue](doc/widgets.md): every widget, with an example.

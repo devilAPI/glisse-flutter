@@ -736,6 +736,48 @@ void main() {
       expect(backdrop.imageRect.contains(rect.bottomRight), isTrue, reason: '${backdrop.imageRect} covers $rect');
     });
 
+    testWidgets('a bar across the top and glass in the far corner copy two small parts', (tester) async {
+      // Stoner Spots' map: a filter bar the width of the page and a button
+      // at the bottom. One rect round both was the whole page, copied whole.
+      GlassBackdropController.debugCopyRegionsOverride = true;
+      addTearDown(() => GlassBackdropController.debugCopyRegionsOverride = null);
+      await setUpGlass(tester, size: const Size(800, 600));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GlassTheme(
+            data: GlassThemeData.light(),
+            child: GlassBackdrop(
+              background: const ColoredBox(color: Color(0xFF3366FF)),
+              child: const Stack(
+                children: [
+                  Positioned(left: 8, top: 8, child: Glass(width: 784, height: 48)),
+                  Positioned(right: 16, bottom: 16, child: Glass(width: 120, height: 48)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      final backdrop = GlassBackdrop.maybeOf(tester.element(find.byType(Glass).first))!;
+      expect(backdrop.image, isNotNull);
+      final frostedParts = <Object>{};
+      for (final glass in tester.renderObjectList<RenderBox>(find.byType(LiquidGlassBox))) {
+        final rect = MatrixUtils.transformRect(glass.getTransformTo(backdrop.renderBox), Offset.zero & glass.size);
+        final (image, imageRect) = backdrop.pieceFor(rect)!;
+        expect(imageRect.contains(rect.topLeft) && imageRect.contains(rect.bottomRight), isTrue);
+        expect(imageRect.height, lessThan(300), reason: 'its own part, not the page: $imageRect');
+        expect(image.height, lessThan(300));
+        // Each part frosts on its own, once, or glass in the corner would be
+        // sampling the frost of the bar across the top.
+        final frosted = backdrop.frosted(3, of: image);
+        expect(identical(frosted, image), isFalse, reason: 'the part is frosted');
+        expect(identical(backdrop.frosted(3, of: image), frosted), isTrue, reason: 'made once per part');
+        frostedParts.add(frosted!);
+      }
+      expect(frostedParts, hasLength(2), reason: 'one frost per part, not one for all');
+    });
+
     testWidgets('off the web the copy stays whole', (tester) async {
       await setUpGlass(tester, size: const Size(800, 600));
       await tester.pumpWidget(page(const Offset(40, 40)));

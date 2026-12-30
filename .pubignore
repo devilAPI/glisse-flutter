@@ -8,6 +8,7 @@ doc/*.png
 test/goldens/
 test/failures/
 example/build/
+gif_frames/
 
 # .gitignore's rules too: a .pubignore replaces it for pub.
 .dart_tool/
