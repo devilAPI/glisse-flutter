@@ -1,5 +1,9 @@
 ## 0.6.1
 
+### Requirements
+
+* **Flutter 3.47.5 or newer.** The package used `dart:ui`'s `decodeImageFromPixelsSync`, which older SDKs do not have, while declaring `>=3.29.0`, so it failed to compile on the versions it claimed to support. The declared floor, and the version CI verifies on, now match what it is built and tested against.
+
 ### Web
 
 * **Glass on the web samples its backdrop once a pixel, not 23 times.** A `GlassBackdrop` already keeps one frosted copy of its background for every glass that frosts by the same amount, so glass takes one sample a pixel instead of the 7 to 23 a blur costs. The web skipped that copy, because making it costs a readback there, and paid every tap on every pixel of every pane instead: measured in Chrome, 169 million pixels a second of 23-tap frost and not one of the cheap path. The shared copy is now made on the web too, which is about **22 times fewer texture fetches a frame** for the same pixels. Where reading back is dear and the background repaints every frame, glass goes back to blurring the copy itself after two frosts that each cost more than a frame, so nothing ends up worse than before.

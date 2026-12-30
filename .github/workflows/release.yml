@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: 3.35.6
+  FLUTTER_VERSION: 3.50.4
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
