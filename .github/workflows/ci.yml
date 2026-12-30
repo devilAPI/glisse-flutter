@@ -12,15 +12,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.4
+          flutter-version: 3.47.9
           channel: stable
           cache: true
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed --line-length 120 lib test example/lib example/integration_test
       # Errors and warnings fail the build; hints do not. The tree carries 68
       # deprecations from newer SDKs (hasFlag, containsSemantics and friends)
-      # and 9 const hints, and pre-3.50 the gate passed with them present.
-      # Migrating them is its own change, not something to fold into a release.
+      # and 9 const hints, all info. Migrating them is its own change, not
+      # something to fold into a release.
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Build the gallery for the web
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.4
+          flutter-version: 3.47.9
           channel: stable
           cache: true
       - uses: actions/setup-java@v4
