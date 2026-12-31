@@ -207,6 +207,14 @@ class _GlassToastState extends State<_GlassToast> with TickerProviderStateMixin 
               },
       onVerticalDragUpdate: _update,
       onVerticalDragEnd: _end,
+      // A cancelled pointer never ends: put it back and start the clock again,
+      // or the toast stays up for good.
+      onVerticalDragCancel: () {
+        if (_leaving) return;
+        _drag.set(0);
+        _dragged = 0;
+        _timer ??= Timer(widget.duration, _dismiss);
+      },
       child: GlassSurfaceShadow(
         radius: double.infinity,
         offset: const Offset(0, 6),

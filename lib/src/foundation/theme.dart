@@ -275,6 +275,15 @@ class GlassThemeData {
   bool get isDark => brightness == Brightness.dark;
 
   /// A copy with the given fields replaced.
+  /// Marks a parameter nobody passed, so [copyWith] can tell "leave it" from
+  /// "clear it" on the nullable overrides.
+  static const Object _unset = Object();
+
+  /// Returns this theme with [fields] replaced.
+  ///
+  /// The five nullable overrides take an [Object] so that passing null clears
+  /// them back to the shared [glassBend] or dispersion, rather than being
+  /// indistinguishable from leaving them alone.
   GlassThemeData copyWith({
     Brightness? brightness,
     Color? foreground,
@@ -307,11 +316,11 @@ class GlassThemeData {
     double? saturation,
     double? glassBend,
     double? glassDispersion,
-    double? switchBend,
-    double? sliderBend,
-    double? segmentBend,
-    double? tabBend,
-    double? tabDispersion,
+    Object? switchBend = _unset,
+    Object? sliderBend = _unset,
+    Object? segmentBend = _unset,
+    Object? tabBend = _unset,
+    Object? tabDispersion = _unset,
     TextStyle? textStyle,
     GlassMode? mode,
     GlassQuality? quality,
@@ -348,11 +357,11 @@ class GlassThemeData {
       saturation: saturation ?? this.saturation,
       glassBend: glassBend ?? this.glassBend,
       glassDispersion: glassDispersion ?? this.glassDispersion,
-      switchBend: switchBend ?? this.switchBend,
-      sliderBend: sliderBend ?? this.sliderBend,
-      segmentBend: segmentBend ?? this.segmentBend,
-      tabBend: tabBend ?? this.tabBend,
-      tabDispersion: tabDispersion ?? this.tabDispersion,
+      switchBend: identical(switchBend, _unset) ? this.switchBend : switchBend as double?,
+      sliderBend: identical(sliderBend, _unset) ? this.sliderBend : sliderBend as double?,
+      segmentBend: identical(segmentBend, _unset) ? this.segmentBend : segmentBend as double?,
+      tabBend: identical(tabBend, _unset) ? this.tabBend : tabBend as double?,
+      tabDispersion: identical(tabDispersion, _unset) ? this.tabDispersion : tabDispersion as double?,
       textStyle: textStyle ?? this.textStyle,
       mode: mode ?? this.mode,
       quality: quality ?? this.quality,

@@ -85,16 +85,19 @@ class _GlassStepperState extends State<GlassStepper> {
     super.dispose();
   }
 
-  void _stepBy(int direction) {
+  /// Steps once. Returns false when it cannot, so the repeat can stop
+  /// instead of scheduling the next tick.
+  bool _stepBy(int direction) {
     if (!_can(direction)) {
       _stop();
-      return;
+      return false;
     }
     final next = (_latest + direction * widget.step).clamp(widget.min, widget.max).toDouble();
     // Keep to the grid of steps from min, against floating-point drift.
     final snapped = widget.min + ((next - widget.min) / widget.step).round() * widget.step;
     _latest = snapped.clamp(widget.min, widget.max).toDouble();
     widget.onChanged!(_latest);
+    return true;
   }
 
   void _down(int direction) {
@@ -107,7 +110,7 @@ class _GlassStepperState extends State<GlassStepper> {
     _repeats = 0;
     setState(() => _pressed = direction);
     void tick() {
-      _stepBy(direction);
+      if (!_stepBy(direction)) return;
       _repeats++;
       // Speeds up the longer it's held, as UIStepper does.
       final interval = _repeats < 6 ? 140 : (_repeats < 20 ? 80 : 40);

@@ -218,7 +218,15 @@ class GlassBackdropController extends ChangeNotifier {
     final hit = _frosted[key];
     if (hit != null) return hit;
     if (_frostTooDear) return image;
-    if (_frosted.length >= 4) _clearFrosted();
+    // One out, not all: the key holds the copy as well as the blur, so a
+    // backdrop in several parts, each frosted at a few strengths, fills the
+    // cache quickly. Clearing it whole would re-frost every part on every
+    // paint — a readback each, on the web — which is the cost this exists to
+    // avoid.
+    if (_frosted.length >= 12) {
+      final oldest = _frosted.keys.first;
+      _frosted.remove(oldest)?.dispose();
+    }
     final watch = Stopwatch()..start();
     final deviation = key.$2 / 4 * _ratio;
     final width = image.width;
@@ -236,7 +244,14 @@ class GlassBackdropController extends ChangeNotifier {
     picture.dispose();
     final cost = watch.elapsed;
     _frostCost += cost;
-    if (kIsWeb && cost > const Duration(milliseconds: 8) && ++_dearFrosts >= 2) _frostTooDear = true;
+    if (kIsWeb) {
+      if (cost > const Duration(milliseconds: 8)) {
+        if (++_dearFrosts >= 2) _frostTooDear = true;
+      } else {
+        // A cheap one means the last was a spike, not a slow browser.
+        _dearFrosts = 0;
+      }
+    }
     return _frosted[key] = frosted;
   }
 
@@ -457,6 +472,12 @@ class RenderGlassCapture extends RenderProxyBox {
   Timer? _rest;
 
   Duration get _waitLeft {
+    // Web only, deliberately. A native copy is a GPU-side snapshot that costs
+    // the frame nothing to hand over, and glass must see the background it is
+    // over on the frame it moves. Waiting there showed a stale copy: tests at
+    // regressions_test.dart:315 and :684 caught exactly that. The cost of a
+    // background that repaints every frame on native (a full-screen texture a
+    // frame) is real, and belongs to whoever animates one, not to glass.
     if (!kIsWeb || !_sinceCopy.isRunning) return Duration.zero;
     final cost = _lastCost + _controller._frostCost;
     if (cost < const Duration(milliseconds: 4)) return Duration.zero;
@@ -494,9 +515,19 @@ class RenderGlassCapture extends RenderProxyBox {
       _capturing = true;
       final whole = Offset.zero & size;
       final regions = _controller._regionsToCopy(whole, _pixelRatio);
-      final pieces = [
-        for (final region in regions ?? const <Rect>[]) (region, layer.toImageSync(region, pixelRatio: _pixelRatio)),
-      ];
+      final pieces = <(Rect, ui.Image)>[];
+      try {
+        for (final region in regions ?? const <Rect>[]) {
+          pieces.add((region, layer.toImageSync(region, pixelRatio: _pixelRatio)));
+        }
+      } catch (_) {
+        // Half a copy is worth nothing, and each part is a whole region at
+        // device px: let them go before the failure is reported.
+        for (final piece in pieces) {
+          piece.$2.dispose();
+        }
+        rethrow;
+      }
       final region = regions?.first;
       final image = pieces.isEmpty ? layer.toImageSync(whole, pixelRatio: _pixelRatio) : pieces.first.$2;
       _controller._setImage(image, _pixelRatio, region, pieces);

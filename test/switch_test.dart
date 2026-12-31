@@ -167,9 +167,12 @@ void main() {
 
   testWidgets('disabled ignores taps', (tester) async {
     await setUpGlass(tester);
+    final handle = tester.ensureSemantics();
     await tester.pumpWidget(scene(const GlassSwitch(value: false, onChanged: null)));
     await tester.tap(find.byType(GlassSwitch), warnIfMissed: false);
     await settle(tester);
+    expect(tester.getSemantics(find.byType(GlassSwitch)), isNot(containsSemantics(isEnabled: true)));
+    handle.dispose();
   });
 
   for (final dark in [false, true]) {

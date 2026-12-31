@@ -15,7 +15,8 @@ set -uo pipefail
 
 TOOL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$TOOL_DIR")"
-export PATH="/home/devilapi/src/flutter/bin:$PATH"
+# Use the Flutter already on PATH, or FLUTTER_BIN.
+if [ -n "${FLUTTER_BIN:-}" ]; then export PATH="$FLUTTER_BIN:$PATH"; fi
 
 EXP_VALUE="${1:-none}"
 LABEL="${2:-baseline}"
@@ -58,4 +59,3 @@ for rep in $(seq 1 "$REPS"); do
     -d linux --profile "${ARGS[@]}" >"/tmp/bench_${LABEL}_$rep.log" 2>&1
   python3 "$TOOL_DIR/bench_summary.py" "/tmp/bench_${LABEL}_$rep.log" "$LABEL#$rep"
 done
-python3 "$TOOL_DIR/bench_summary.py" --best "/tmp/bench_${LABEL}_"*.log "$LABEL" 2>/dev/null || true

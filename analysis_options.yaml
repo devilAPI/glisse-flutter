@@ -13,3 +13,10 @@ formatter:
 analyzer:
   exclude:
     - build/**
+  # CI runs `flutter analyze --no-fatal-infos` so that hints from newer SDKs
+  # do not block a release. These few are not hints: promote them so they can
+  # still fail a build.
+  errors:
+    unawaited_futures: error
+    always_declare_return_types: error
+    public_member_api_docs: error

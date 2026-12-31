@@ -1,5 +1,9 @@
 name: CI
 
+# Read-only by default: the release job asks for what it needs where it needs it.
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]

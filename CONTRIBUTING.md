@@ -4,7 +4,7 @@ Bug reports, fixes and new widgets are welcome. Please open an issue first for a
 
 ## Set up
 
-You need Flutter 3.27 or newer. CI uses 3.35 on the stable channel.
+You need Flutter 3.47.5 or newer, the version CI verifies on.
 
 ```sh
 git clone https://github.com/devilAPI/glisse-flutter

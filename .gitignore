@@ -31,3 +31,6 @@ migrate_working_dir/
 /coverage/
 flutter_*.log
 test/failures/
+
+# Frame captures from test/gif_capture.dart.
+gif_frames/

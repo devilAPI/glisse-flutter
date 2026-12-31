@@ -57,7 +57,9 @@ class GlassSpring extends ChangeNotifier implements ValueListenable<double> {
   /// Springs towards [target], or jumps there when [instant].
   void set(double target, {bool instant = false}) {
     _target = target;
-    if (instant || reduceMotion) {
+    // A spring with no stiffness pulls nothing, so it would never settle:
+    // jump instead of starting a ticker that cannot stop.
+    if (instant || reduceMotion || _stiffness <= 0) {
       _value = target;
       _velocity = 0;
       if (_ticker.isActive) _ticker.stop();
@@ -89,8 +91,10 @@ class GlassSpring extends ChangeNotifier implements ValueListenable<double> {
 
   /// Stops where it is.
   void stop() {
+    final wasMoving = isMoving;
     if (_ticker.isActive) _ticker.stop();
     _velocity = 0;
+    if (wasMoving) notifyListeners();
   }
 
   void _tick(Duration elapsed) {

@@ -10,7 +10,11 @@
 # 4. publishes the package to pub.dev, once that's turned on (below).
 #
 # Publishing to pub.dev is off until the repository variable PUB_DEV_PUBLISH
-# is "true". To turn it on:
+# is "true". To turn it # Read-only by default: the release job asks for what it needs where it needs it.
+permissions:
+  contents: read
+
+on:
 #   - publish one version by hand with `flutter pub publish`;
 #   - on pub.dev, open the package's Admin tab and, under "Automated
 #     publishing", enable GitHub Actions for devilAPI/glisse-flutter with the

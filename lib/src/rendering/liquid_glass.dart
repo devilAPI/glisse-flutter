@@ -270,9 +270,9 @@ class RenderLiquidGlass extends RenderProxyBox {
   ui.FragmentShader? _shader;
   ui.FragmentShader? _filterShader;
 
-  // The filters glass paints with, made anew only when what they filter
-  // changes: static glass paints the same one every frame.
-  ui.ImageFilter? _shaderFilter;
+  // The frost filter, made anew only when what it filters changes: static
+  // glass paints the same one every frame. The lens filter cannot be kept —
+  // see _paintFiltered.
   ui.ImageFilter? _frostFilter;
   (double, double, double)? _frostFilterKey;
   final LayerHandle<ClipRRectLayer> _clipLayer = LayerHandle<ClipRRectLayer>();
@@ -391,9 +391,8 @@ class RenderLiquidGlass extends RenderProxyBox {
     _filterLayer.layer = null;
     _shader?.dispose();
     _filterShader?.dispose();
-    // The cached ImageFilters are engine-managed; dropping the reference is
-    // all they need.
-    _shaderFilter = null;
+    // The cached ImageFilter is engine-managed; dropping the reference is all
+    // it needs.
     _frostFilter = null;
     super.dispose();
   }
@@ -584,9 +583,14 @@ class RenderLiquidGlass extends RenderProxyBox {
       inverse: inverse,
       outerBackdrop: _outerLayerRect(),
     ).apply(shader, image: emptyImage);
-    // Wraps the one filter shader, whose uniforms are rewritten above, so
-    // the same filter serves every frame.
-    final filter = _shaderFilter ??= ui.ImageFilter.shader(shader);
+    // One filter a frame, not one per render object: the engine copies a
+    // shader's uniforms into the filter when the filter is first built
+    // (ReusableFragmentShader::as_image_filter memcpys them, and dart:ui builds
+    // the native filter once, in a `late final`), so a cached filter would keep
+    // bending this pane where it was on the frame its filter was made. The
+    // layer still only marks itself dirty when the copied uniforms differ, so
+    // glass that hasn't moved costs nothing extra.
+    final filter = ui.ImageFilter.shader(shader);
     // Clipped to the glass's shape, so glass whose backdrop it can't place
     // (see the shader) still keeps its shape.
     _clipLayer.layer = context.pushClipRRect(true, offset, Offset.zero & size, _rrect(Offset.zero & size), (

@@ -267,15 +267,21 @@ class _WheelState extends State<_Wheel> {
       setState(() => _selected = index);
     }
 
-    // Scrolls can report while laying out; never set state mid-build.
+    // Scrolls can report while laying out; never set state mid-build. The
+    // callback belongs inside the same guard: the date and time pickers call
+    // setState from it, so reporting it during layout threw for them.
+    void applyAndReport() {
+      apply();
+      widget.onSelected(index, raw);
+    }
+
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       _selected = index;
-      SchedulerBinding.instance.addPostFrameCallback((_) => apply());
+      SchedulerBinding.instance.addPostFrameCallback((_) => applyAndReport());
     } else {
-      apply();
+      applyAndReport();
     }
     unawaited(HapticFeedback.selectionClick());
-    widget.onSelected(index, raw);
   }
 
   bool _can(int steps) {

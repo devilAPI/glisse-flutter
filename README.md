@@ -57,7 +57,7 @@ This is a port of [Glisse](https://glisse.kelvinzhang.ca) ([source](https://gith
 flutter pub add glisse_flutter
 ```
 
-Glisse needs Flutter 3.29 or newer. No setup is needed: the shader ships with the package.
+Glisse needs Flutter 3.47.5 or newer. No setup is needed: the shader ships with the package.
 
 ## Use
 

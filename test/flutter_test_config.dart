@@ -10,7 +10,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   if (Platform.environment['CI'] == 'true' && goldenFileComparator is LocalFileComparator) {
     goldenFileComparator = _TolerantComparator(
       Uri.parse('${(goldenFileComparator as LocalFileComparator).basedir}test.dart'),
-      tolerance: 0.03,
+      // 0.2%: enough for font antialiasing between machines, far too little
+      // for a control's pressed state to slip by. 3% allowed ~13k pixels of
+      // drift on a 432k-pixel golden, more than a whole knob.
+      tolerance: 0.002,
     );
   }
   await testMain();

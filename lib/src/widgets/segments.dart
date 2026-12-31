@@ -178,7 +178,11 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
   bool _focused = false;
   final Map<String, TextPainter> _painters = {};
   GlassThemeData? _paintedTheme;
+  TextScaler? _paintedScaler;
   TextStyle _ambient = const TextStyle();
+  // The labels are painted by hand, so they have to be told the system text
+  // size: without this the control is the one thing on screen that ignores it.
+  TextScaler _textScaler = TextScaler.noScaling;
 
   bool get _segmented => widget.kind == SegmentsKind.segmented;
 
@@ -448,12 +452,13 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
   }
 
   TextPainter _label(int index, Color color, FontWeight weight, GlassThemeData theme) {
-    if (_paintedTheme != theme) {
+    if (_paintedTheme != theme || _paintedScaler != _textScaler) {
       for (final painter in _painters.values) {
         painter.dispose();
       }
       _painters.clear();
       _paintedTheme = theme;
+      _paintedScaler = _textScaler;
     }
     final item = widget.items[index];
     final key = '$index|${color.toARGB32()}|${weight.value}';
@@ -464,6 +469,7 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
         text: TextSpan(text: item.label, style: style),
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
+        textScaler: _textScaler,
         maxLines: 1,
         ellipsis: '…',
       )..layout(maxWidth: m.tabWidth - 4);
@@ -488,6 +494,7 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
           ),
         ),
         textDirection: TextDirection.ltr,
+        textScaler: _textScaler,
       )..layout();
     });
   }
@@ -496,8 +503,9 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
-    // Labels take the ambient font, as Text would.
+    // Labels take the ambient font, as Text would, and the system text size.
     final ambient = DefaultTextStyle.of(context).style;
+    _textScaler = MediaQuery.textScalerOf(context);
     if (ambient != _ambient) {
       _ambient = ambient;
       _paintedTheme = null;
@@ -559,6 +567,7 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
                 theme: theme,
                 devicePixelRatio: dpr,
                 focused: _focused,
+                items: widget.items,
                 repaint: _repaint,
               ),
             ),
@@ -630,6 +639,7 @@ class _SegmentsPainter<T> extends CustomPainter {
     required this.theme,
     required this.devicePixelRatio,
     required this.focused,
+    required this.items,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
@@ -637,6 +647,10 @@ class _SegmentsPainter<T> extends CustomPainter {
   final GlassThemeData theme;
   final double devicePixelRatio;
   final bool focused;
+
+  /// The items as they were when this painter was made, so a new list is seen
+  /// as a change: reading them off the state would always compare equal.
+  final List<GlassSegment<T>> items;
 
   bool get segmented => state._segmented;
 
@@ -875,5 +889,5 @@ class _SegmentsPainter<T> extends CustomPainter {
       oldDelegate.theme != theme ||
       oldDelegate.devicePixelRatio != devicePixelRatio ||
       oldDelegate.focused != focused ||
-      oldDelegate.state.widget.items != state.widget.items;
+      oldDelegate.items != items;
 }

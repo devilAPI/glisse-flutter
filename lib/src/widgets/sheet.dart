@@ -187,6 +187,11 @@ class _GlassSheetState extends State<_GlassSheet> with SingleTickerProviderState
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: _update,
         onVerticalDragEnd: _end,
+        onVerticalDragCancel: () {
+          if (_dismissing) return;
+          _drag.set(0);
+          _dragged = 0;
+        },
         child: sheet,
       );
     }

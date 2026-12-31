@@ -138,7 +138,8 @@ class _GlassCheckboxState extends State<GlassCheckbox> with TickerProviderStateM
     );
     box = HitPadding(padding: const EdgeInsets.all(11), child: box);
     return Semantics(
-      checked: widget.value == true,
+      // A tristate null is 'mixed', not 'unchecked' as well as 'mixed'.
+      checked: mixed ? null : widget.value,
       mixed: mixed,
       enabled: _enabled,
       label: widget.semanticLabel,

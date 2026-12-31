@@ -61,6 +61,11 @@ async function measure(browser) {
 
     // Drop the first few: they include the scroll starting up.
     const kept = frames.slice(5).sort((a, b) => a - b);
+    if (kept.length < 10) {
+      // Software rendering can be slow enough that 5 s holds a handful of
+      // frames; there is nothing to take a percentile of.
+      return { frames: kept.length, mean_ms: NaN, p50_ms: NaN, p90_ms: NaN, p99_ms: NaN, over_16_7: 0, over_33: 0 };
+    }
     const at = (q) => kept[Math.min(kept.length - 1, Math.floor(q * kept.length))];
     const mean = kept.reduce((a, b) => a + b, 0) / kept.length;
     return {

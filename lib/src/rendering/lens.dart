@@ -425,7 +425,11 @@ class GlassShaders {
   static ui.FragmentShader? create() {
     if (!usable) return null;
     if (_program == null) {
-      unawaited(load());
+      // Try again only after a failure was reported once: retrying every paint
+      // would issue two asset loads and an error report per frame, and blank
+      // the error an app reads to find out why glass frosts. load() and
+      // precache() stay retryable for callers that ask explicitly.
+      if (_error == null) unawaited(load());
       return null;
     }
     return _program!.fragmentShader();

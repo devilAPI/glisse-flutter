@@ -159,6 +159,10 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
                 Semantics(
                   button: true,
                   label: item.label,
+                  // excludeSemantics drops the gesture detector's node, so the
+                  // action has to be on this one or a screen reader announces
+                  // a button that does nothing.
+                  onTap: item.onPressed == null ? null : () => _open(i),
                   excludeSemantics: true,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,

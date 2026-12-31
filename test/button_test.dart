@@ -16,9 +16,13 @@ void main() {
 
   testWidgets('disabled does nothing', (tester) async {
     await setUpGlass(tester);
+    final handle = tester.ensureSemantics();
     await tester.pumpWidget(scene(const GlassButton(onPressed: null, child: Text('Go'))));
     await tester.tap(find.text('Go'), warnIfMissed: false);
     await settle(tester);
+    // The button must say it is disabled, or it is only visually dim.
+    expect(tester.getSemantics(find.text('Go')), isNot(containsSemantics(isEnabled: true)));
+    handle.dispose();
   });
 
   testWidgets('icon-only is a circle', (tester) async {

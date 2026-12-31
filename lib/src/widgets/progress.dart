@@ -161,7 +161,7 @@ class GlassActivityIndicator extends StatefulWidget {
     this.animating = true,
     this.spokes = 8,
     this.label = 'Loading',
-  });
+  }) : assert(spokes > 1, 'a ring of one spoke has no gap to fade across');
 
   /// The size of the indicator, from centre to tip, in logical pixels.
   final double radius;

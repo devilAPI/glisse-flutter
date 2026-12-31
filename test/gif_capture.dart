@@ -25,8 +25,12 @@ Future<Uint8List?> _capturePng(WidgetTester tester, Element element) async {
     }
     final OffsetLayer layer = renderObject.debugLayer! as OffsetLayer;
     final image = await layer.toImage(renderObject.paintBounds);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    return bytes!.buffer.asUint8List();
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      return bytes!.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
   });
 }
 

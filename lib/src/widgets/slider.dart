@@ -41,7 +41,8 @@ class GlassSlider extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
-  }) : assert(divisions == null || divisions > 0);
+  }) : assert(min <= max, 'min must not exceed max'),
+       assert(divisions == null || divisions > 0);
 
   /// The current value, from [min] to [max].
   final double value;
@@ -247,7 +248,7 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
                 builder: (context, _) {
                   final lift = _lift.value;
                   if (lift <= 0.01) return const SizedBox.shrink();
-                  final travel = math.max(0.0, width - 2 * _inset) * _progress;
+                  final travel = math.max(0.0, width - 2 * _inset) * (_rtl ? 1 - _progress : _progress);
                   final thumb = Rect.fromLTWH(travel - 12, 0, _thumbWidth, _thumbHeight);
                   return Stack(
                     clipBehavior: Clip.none,

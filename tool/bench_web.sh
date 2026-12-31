@@ -7,7 +7,7 @@ set -uo pipefail
 
 TOOL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$TOOL_DIR")"
-export PATH="/home/devilapi/src/flutter/bin:$PATH"
+if [ -n "${FLUTTER_BIN:-}" ]; then export PATH="$FLUTTER_BIN:$PATH"; fi
 
 EXP_VALUE="${1:-none}"
 LABEL="${2:-web}"

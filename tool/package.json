@@ -1,0 +1,8 @@
+{
+  "name": "glisse-bench",
+  "private": true,
+  "description": "Drives the web build in Chromium for tool/bench_web.js.",
+  "dependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}
