@@ -104,6 +104,17 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
   double _width = 0;
   bool _rtl = false;
 
+  // One slider in the process draws its lift once, on a frame of its own, so
+  // the engine compiles the shader and the layer a drag needs before anyone
+  // drags. Without it the first drag stalls for seconds while they link, and
+  // every drag after it is smooth. The frame that draws it shows the thumb
+  // lifted; the frame right after clears it, so nothing of it is left on
+  // screen — or in a golden.
+  static bool _warmedProcessLift = false;
+  bool _warmLift = false;
+  bool _warmAsked = false;
+  VoidCallback? _readyListener;
+
   bool get _enabled => widget.onChanged != null && widget.max > widget.min;
 
   double get _progress {
@@ -115,6 +126,41 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
   void initState() {
     super.initState();
     GlassShaders.load();
+    _warmWhenReady();
+  }
+
+  /// Draws the warming lift on the next frame, once the shader is in. Called
+  /// when the widget is made, and again when a shader that was still loading
+  /// arrives.
+  void _warmWhenReady() {
+    if (_GlassSliderState._warmedProcessLift || _warmAsked) return;
+    if (!GlassShaders.canRecordImages) return; // Nothing lifts without a copy.
+    if (GlassShaders.program == null) {
+      _warmAsked = true;
+      void onReady() {
+        if (!GlassShaders.ready.value) return;
+        GlassShaders.ready.removeListener(onReady);
+        _readyListener = null;
+        _warmAsked = false;
+        if (mounted) _warmWhenReady();
+      }
+
+      _readyListener = onReady;
+      GlassShaders.ready.addListener(onReady);
+      return;
+    }
+    _GlassSliderState._warmedProcessLift = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _GlassSliderState._warmedProcessLift = false;
+        return;
+      }
+      // A frame that draws the lift, and the one after it that clears it.
+      setState(() => _warmLift = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _warmLift = false);
+      });
+    });
   }
 
   @override
@@ -138,6 +184,8 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
 
   @override
   void dispose() {
+    final listener = _readyListener;
+    if (listener != null) GlassShaders.ready.removeListener(listener);
     _lift.dispose();
     _shader?.dispose();
     _railShader?.dispose();
@@ -373,9 +421,16 @@ class _SliderPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The warming frame: a lift drawn once, so the engine compiles what a drag
+    // needs. It is painted over by the resting thumb the same frame draws, and
+    // the frame after it clears what is left.
+    if (state._warmLift) _paintAt(canvas, size, 1);
+    _paintAt(canvas, size, state._lift.value);
+  }
+
+  void _paintAt(Canvas canvas, Size size, double lift) {
     final width = size.width;
     final travel = math.max(0.0, width - 2 * _inset) * progress;
-    final lift = state._lift.value;
     final lifted = lift.clamp(0.0, 1.0);
     final scale = 0.6 + 0.4 * lift;
     final thumb = Rect.fromLTWH(travel - 12, 0, _thumbWidth, _thumbHeight);

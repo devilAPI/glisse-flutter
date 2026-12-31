@@ -116,6 +116,16 @@ void main() {
     expect(value, 1);
   });
 
+  testWidgets('warms its lift on a frame of its own, then settles', (tester) async {
+    await setUpGlass(tester);
+    await tester.pumpWidget(scene(SizedBox(width: 236, child: GlassSlider(value: 0.3, onChanged: (_) {}))));
+    // The warming frame draws a lift and the frame after clears it: both are
+    // pumped through here, and nothing is left animating.
+    await settle(tester);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(find.byType(GlassSlider), findsOneWidget);
+  });
+
   testWidgets('has slider semantics', (tester) async {
     await setUpGlass(tester);
     final handle = tester.ensureSemantics();

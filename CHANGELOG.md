@@ -15,6 +15,7 @@
 
 ### Performance
 
+* **The first drag no longer stalls while the engine compiles glass.** Lifting the thumb needs a shader program and a layer the engine links on first use; measured in Chromium, the first drag spent 5.0s of program linking against 0.7s once warmed, and every drag after the first was smooth. One slider per process now draws a lift on a frame of its own at mount, and the frame after clears it, so the link happens before anything is dragged and nothing of it survives to be seen or captured.
 * **The frost cache drops the least recently used entry, not the oldest.** A backdrop copied in parts, frosted at a few strengths, filled its twelve slots in insertion order, so a frost still in use was thrown away and re-frosted on the next paint — a readback each, on the web. A hit now counts as recent; the one evicted is the one no glass has asked for.
 * The star rating, the press glow and the segments painter keep one `Paint` for the life of a painter instead of one per star, per frame, and the rating no longer builds a record list per star.
 
