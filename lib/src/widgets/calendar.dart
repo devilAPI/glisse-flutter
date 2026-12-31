@@ -4,19 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../foundation/spring.dart';
+import '../foundation/strings.dart';
 import '../foundation/theme.dart';
 import '../rendering/liquid_glass.dart';
 import 'button.dart';
 import 'control_utils.dart';
 import 'input.dart' show GlassGlyph;
-
-const List<String> _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', //
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-// By DateTime.weekday, less one: Monday first.
-const List<String> _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 DateTime _monthOf(DateTime d) => DateTime(d.year, d.month);
@@ -49,6 +42,7 @@ class GlassCalendar extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.strings = const GlassPickerStrings(),
   }) : assert(firstDayOfWeek >= DateTime.monday && firstDayOfWeek <= DateTime.sunday);
 
   /// The picked day, or null for none. Only its date counts.
@@ -92,6 +86,10 @@ class GlassCalendar extends StatefulWidget {
 
   /// Whether it takes focus when first built.
   final bool autofocus;
+
+  /// The words shown and announced: month and weekday names, "Previous
+  /// month" and the rest. English by default.
+  final GlassPickerStrings strings;
 
   @override
   State<GlassCalendar> createState() => _GlassCalendarState();
@@ -242,7 +240,7 @@ class _GlassCalendarState extends State<GlassCalendar> {
     _go(towardsStart ? 1 : -1);
   }
 
-  String _describe(DateTime day) => '${_weekdays[day.weekday - 1]}, ${day.day} ${_months[day.month - 1]} ${day.year}';
+  String _describe(DateTime day) => widget.strings.describeDay(day);
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +248,7 @@ class _GlassCalendarState extends State<GlassCalendar> {
     final accent = widget.activeColor ?? theme.fill;
     final rtl = _rtl;
     final today = _today;
-    final title = '${_months[_month.month - 1]} ${_month.year}';
+    final title = widget.strings.monthTitle(_month);
 
     Widget chevron(bool back) => Transform.flip(
       // The glyph points right; back points to the start.
@@ -282,14 +280,14 @@ class _GlassCalendarState extends State<GlassCalendar> {
           GlassButton(
             icon: chevron(true),
             height: 32,
-            semanticLabel: 'Previous month',
+            semanticLabel: widget.strings.previousMonth,
             onPressed: _canGo(-1) ? () => _go(-1) : null,
           ),
           const SizedBox(width: 6),
           GlassButton(
             icon: chevron(false),
             height: 32,
-            semanticLabel: 'Next month',
+            semanticLabel: widget.strings.nextMonth,
             onPressed: _canGo(1) ? () => _go(1) : null,
           ),
         ],
@@ -303,7 +301,7 @@ class _GlassCalendarState extends State<GlassCalendar> {
             Expanded(
               child: Center(
                 child: Text(
-                  _weekdays[(widget.firstDayOfWeek - 1 + i) % 7][0],
+                  widget.strings.weekdays[(widget.firstDayOfWeek - 1 + i) % 7][0],
                   style: theme.textStyle.copyWith(color: theme.muted, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),

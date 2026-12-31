@@ -112,6 +112,8 @@ class _GlassSheetState extends State<_GlassSheet> with SingleTickerProviderState
   static final Curve _rise = GlassSpringCurve(stiffness: 300, dampingRatio: 0.86, duration: 0.55);
 
   late final GlassSpring _drag = GlassSpring(vsync: this, stiffness: 400, damping: 36);
+  // The sheet's own box, to measure how far it has been dragged down.
+  final GlobalKey _sheetKey = GlobalKey();
   double _dragged = 0;
   bool _dismissing = false;
 
@@ -139,7 +141,9 @@ class _GlassSheetState extends State<_GlassSheet> with SingleTickerProviderState
   void _end(DragEndDetails details) {
     if (_dismissing) return;
     final velocity = details.primaryVelocity ?? 0;
-    final height = context.size?.height ?? 400;
+    // The sheet's own height: this state's context is the whole screen, and
+    // dragging a short sheet would never reach a third of that.
+    final height = _sheetKey.currentContext?.size?.height ?? 400;
     // It can always be dragged, but only dismisses when it's allowed to.
     if (widget.dismissible && (velocity > 700 || (_dragged > height * 0.3 && velocity > -300))) {
       _dismissing = true;
@@ -184,6 +188,7 @@ class _GlassSheetState extends State<_GlassSheet> with SingleTickerProviderState
     sheet = GlassSurfaceShadow(radius: 34, offset: const Offset(0, 8), blur: 32, child: sheet);
     if (widget.enableDrag) {
       sheet = GestureDetector(
+        key: _sheetKey,
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: _update,
         onVerticalDragEnd: _end,

@@ -171,7 +171,7 @@ void main() {
     await tester.pumpWidget(scene(const GlassSwitch(value: false, onChanged: null)));
     await tester.tap(find.byType(GlassSwitch), warnIfMissed: false);
     await settle(tester);
-    expect(tester.getSemantics(find.byType(GlassSwitch)), isNot(containsSemantics(isEnabled: true)));
+    expect(tester.getSemantics(find.byType(GlassSwitch)), isNot(isSemantics(isEnabled: true)));
     handle.dispose();
   });
 

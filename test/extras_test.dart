@@ -1,8 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SemanticsAction, SemanticsFlag;
+import 'package:flutter/rendering.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glisse_flutter/glisse_flutter.dart';
@@ -86,7 +87,7 @@ void main() {
       );
       final node = tester.getSemantics(find.byType(GlassSlideToConfirm));
       expect(node.label, 'Slide to confirm');
-      expect(node.hasFlag(SemanticsFlag.isButton), isTrue);
+      expect(node.flagsCollection.isButton, isTrue);
       focus.requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -136,7 +137,7 @@ void main() {
       );
       expect(opacity.opacity, 0.35);
       final node = tester.getSemantics(find.byType(GlassSlideToConfirm));
-      expect(node.hasFlag(SemanticsFlag.isEnabled), isFalse);
+      expect(node.flagsCollection.isEnabled, ui.Tristate.isFalse);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
       handle.dispose();
     });
@@ -301,8 +302,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Green'));
       await settle(tester);
       expect(value, colors[1]);
-      expect(find.semantics.byLabel('Green').evaluate().single.hasFlag(SemanticsFlag.isChecked), isTrue);
-      expect(find.semantics.byLabel('Red').evaluate().single.hasFlag(SemanticsFlag.isChecked), isFalse);
+      expect(find.semantics.byLabel('Green').evaluate().single.flagsCollection.isChecked, ui.CheckedState.isTrue);
+      expect(find.semantics.byLabel('Red').evaluate().single.flagsCollection.isChecked, ui.CheckedState.isFalse);
       expect(find.semantics.byLabel('Colour'), findsOne);
       final scales =
           tester
@@ -507,7 +508,7 @@ void main() {
       expect(node.value, '50%');
       expect(node.increasedValue, '55%');
       expect(node.decreasedValue, '45%');
-      expect(node.hasFlag(SemanticsFlag.isSlider), isTrue);
+      expect(node.flagsCollection.isSlider, isTrue);
       tester.semantics.performAction(find.semantics.byLabel('Volume'), SemanticsAction.increase);
       await tester.pump();
       expect(value(), closeTo(0.55, 1e-9));
@@ -627,7 +628,7 @@ void main() {
       update(() => selected = DateTime(2028, 7, 4, 13, 30));
       await settle(tester);
       expect(find.text('July 2028'), findsOneWidget);
-      expect(tester.getSemantics(day(2028, 7, 4)).hasFlag(SemanticsFlag.isSelected), isTrue);
+      expect(tester.getSemantics(day(2028, 7, 4)).flagsCollection.isSelected, ui.Tristate.isTrue);
       update(() => selected = null);
       await settle(tester);
       expect(find.text('July 2028'), findsOneWidget);
@@ -680,7 +681,37 @@ void main() {
       expect(picked, [DateTime(2027, 3, 15)]);
       final node = tester.getSemantics(day(2027, 3, 15));
       expect(node.label, 'Monday, 15 March 2027');
-      expect(node.hasFlag(SemanticsFlag.isSelected), isTrue);
+      expect(node.flagsCollection.isSelected, ui.Tristate.isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('the month and weekday names are yours to localize', (tester) async {
+      await setUpGlass(tester, size: const Size(400, 460));
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        scene(
+          GlassCalendar(
+            selectedDate: null,
+            initialMonth: today,
+            currentDate: today,
+            onDateSelected: (_) {},
+            strings: const GlassPickerStrings(
+              months: [
+                'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', //
+                'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+              ],
+              weekdays: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+              previousMonth: 'Voriger Monat',
+              nextMonth: 'Nächster Monat',
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('März 2027'), findsOneWidget);
+      expect(find.bySemanticsLabel('Montag, 15 März 2027'), findsOne);
+      expect(find.bySemanticsLabel('Voriger Monat'), findsOneWidget);
+      expect(find.bySemanticsLabel('Nächster Monat'), findsOneWidget);
       handle.dispose();
     });
 
@@ -721,7 +752,7 @@ void main() {
       await tester.tap(day(2027, 3, 26));
       await settle(tester);
       expect(picked, isEmpty);
-      expect(tester.getSemantics(day(2027, 3, 4)).hasFlag(SemanticsFlag.isEnabled), isFalse);
+      expect(tester.getSemantics(day(2027, 3, 4)).flagsCollection.isEnabled, ui.Tristate.isFalse);
       await tester.tap(day(2027, 3, 5));
       await tester.tap(day(2027, 3, 25));
       await settle(tester);

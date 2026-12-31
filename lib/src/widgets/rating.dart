@@ -321,56 +321,59 @@ class _StarsPainter extends CustomPainter {
   final Color empty;
   final List<GlassSpring> pops;
 
+  // A painter repaints on every spring tick without being rebuilt: one set of
+  // Paints serves every star, and every frame until the widget changes.
+  final Paint _fillPaint = Paint()..isAntiAlias = true;
+  final Paint _edgePaint =
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round;
+  final Paint _layerPaint = Paint();
+
   @override
   void paint(Canvas canvas, Size canvasSize) {
     final stroke = size * 0.08;
-    Paint paintOf(Color color) =>
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.fill
-          ..isAntiAlias = true;
-    Paint edgeOf(Color color) =>
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..strokeJoin = StrokeJoin.round;
+    final inset = -size;
+    final bottom = size * 2;
+    _edgePaint.strokeWidth = stroke;
     for (var i = 0; i < count; i++) {
       final left = rtl ? canvasSize.width - (i * (size + spacing) + size) : i * (size + spacing);
       final center = Offset(left + size / 2, size / 2);
       final scale = i < pops.length ? pops[i].value : 1.0;
       final star = _star(center, size, stroke);
       final shown = (value - i).clamp(0.0, 1.0);
+      final partial = shown > 0 && shown < 1;
       canvas.save();
       canvas.translate(center.dx, center.dy);
       canvas.scale(scale);
       canvas.translate(-center.dx, -center.dy);
       // A part star splits where the fill ends, from the side the row starts on.
       final split = rtl ? left + size * (1 - shown) : left + size * shown;
-      final filled =
-          rtl
-              ? Rect.fromLTRB(split, -size, left + size + stroke, size * 2)
-              : Rect.fromLTRB(left - stroke, -size, split, size * 2);
-      final bare =
-          rtl
-              ? Rect.fromLTRB(left - stroke, -size, split, size * 2)
-              : Rect.fromLTRB(split, -size, left + size + stroke, size * 2);
-      for (final (part, color, clip) in [(shown < 1, empty, bare), (shown > 0, fill, filled)]) {
-        if (!part) continue;
+      final right = left + size + stroke;
+      final start = left - stroke;
+      final filled = rtl ? Rect.fromLTRB(split, inset, right, bottom) : Rect.fromLTRB(start, inset, split, bottom);
+      final bare = rtl ? Rect.fromLTRB(start, inset, split, bottom) : Rect.fromLTRB(split, inset, right, bottom);
+      // A see-through colour goes on as one layer, so the rounding stroke
+      // doesn't darken the star's rim where it overlaps the fill.
+      Rect? layerBounds;
+
+      void drawPart(Color color, Rect clip) {
         canvas.save();
-        if (shown > 0 && shown < 1) canvas.clipRect(clip);
+        if (partial) canvas.clipRect(clip);
         final opaque = color.withValues(alpha: 1);
-        // A see-through colour goes on as one layer, so the rounding stroke
-        // doesn't darken the star's rim where it overlaps the fill.
-        final layered = color.a < 1;
-        if (layered) {
-          canvas.saveLayer(star.getBounds().inflate(stroke), Paint()..color = Color.fromRGBO(0, 0, 0, color.a));
+        if (color.a < 1) {
+          layerBounds ??= star.getBounds().inflate(stroke);
+          _layerPaint.color = Color.fromRGBO(0, 0, 0, color.a);
+          canvas.saveLayer(layerBounds, _layerPaint);
         }
-        canvas.drawPath(star, paintOf(opaque));
-        canvas.drawPath(star, edgeOf(opaque));
-        if (layered) canvas.restore();
+        canvas.drawPath(star, _fillPaint..color = opaque);
+        canvas.drawPath(star, _edgePaint..color = opaque);
+        if (color.a < 1) canvas.restore();
         canvas.restore();
       }
+
+      if (shown < 1) drawPart(empty, bare);
+      if (shown > 0) drawPart(fill, filled);
       canvas.restore();
     }
   }

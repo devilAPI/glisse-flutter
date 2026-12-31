@@ -1,3 +1,26 @@
+## Unreleased
+
+### Accessibility
+
+* **The pickers no longer speak English whatever the app speaks.** Month names, weekday names, the wheel labels, "Previous month" and "AM" were constants. `GlassCalendar`, `GlassDatePicker` and `GlassTimePicker` now take a `GlassPickerStrings`, English unless given others, and `glassWeekdayNames` joins `glassMonthNames` as a default you can read. Extend the class to change the word order too: it writes the month header and reads a day out.
+* **`GlassSlider` says its own value.** New `semanticFormatter`, so a slider that picks 3 of 5 stars announces "3 of 5" and not "60%".
+* **The tab bar and the segmented control take a `focusNode`**, as every other control already did: focus could be moved into them but not held or watched.
+* **A chip is a 48px touch target.** The 32px capsule takes presses 8px above and below through `HitPadding`, without taking more room, and the cross that removes it is the whole strip beside it rather than 24px of it.
+
+### Fixes
+
+* **A short sheet dismisses when it is dragged down, not when the screen is dragged down.** The threshold measured this widget's context, which is the whole surface, so a third of a 200px sheet never counted as far enough.
+* **Glass over a platform view frosts the live page instead of copying a hole into it.** A map, a web view or a video can't be read back by `Layer.toImageSync`; the copy is skipped where `Layer.supportsRasterization()` says the subtree can't be rasterised.
+* **A picker's first row past the end of its list lands on the last row** instead of throwing while the controller is made.
+
+### Performance
+
+* The star rating, the press glow and the segments painter keep one `Paint` for the life of a painter instead of one per star, per frame, and the rating no longer builds a record list per star.
+
+### Migrating
+
+* `containsSemantics` → `isSemantics`, and `SemanticsNode.hasFlag` → `flagsCollection`: the tree now has no analyzer findings at all, so CI and `tool/release.sh` can gate on plain `flutter analyze`.
+
 ## 0.6.2
 
 ### Everywhere

@@ -41,6 +41,7 @@ class GlassSlider extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.semanticFormatter,
   }) : assert(min <= max, 'min must not exceed max'),
        assert(divisions == null || divisions > 0);
 
@@ -76,6 +77,10 @@ class GlassSlider extends StatefulWidget {
 
   /// Takes keyboard focus; made for it if null.
   final FocusNode? focusNode;
+
+  /// Writes the value as assistive technology reads it, such as "45 percent"
+  /// or "3 of 5". Defaults to a percentage of the way along the rail.
+  final String Function(double value)? semanticFormatter;
 
   /// Whether it takes focus when first built.
   final bool autofocus;
@@ -217,6 +222,12 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
 
   String _percent(double progress) => '${(progress.clamp(0.0, 1.0) * 100).round()}%';
 
+  /// What a screen reader says for the value [progress] of the way along.
+  String _announce(double progress) {
+    final at = widget.min + (widget.max - widget.min) * progress.clamp(0.0, 1.0);
+    return widget.semanticFormatter?.call(at) ?? _percent(progress);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
@@ -290,14 +301,14 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
       onShowFocusHighlight: (value) => setState(() => _focused = value),
       // Right moves right, whichever way the page reads.
       shortcuts: <ShortcutActivator, Intent>{
-        SingleActivator(LogicalKeyboardKey.arrowRight): _NudgeIntent(_rtl ? -1.0 : 1.0),
-        SingleActivator(LogicalKeyboardKey.arrowUp): const _NudgeIntent(1),
-        SingleActivator(LogicalKeyboardKey.arrowLeft): _NudgeIntent(_rtl ? 1.0 : -1.0),
-        SingleActivator(LogicalKeyboardKey.arrowDown): const _NudgeIntent(-1),
-        SingleActivator(LogicalKeyboardKey.pageUp): const _NudgeIntent(5),
-        SingleActivator(LogicalKeyboardKey.pageDown): const _NudgeIntent(-5),
-        SingleActivator(LogicalKeyboardKey.home): const _JumpIntent(0),
-        SingleActivator(LogicalKeyboardKey.end): const _JumpIntent(1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): _NudgeIntent(_rtl ? -1.0 : 1.0),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): const _NudgeIntent(1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): _NudgeIntent(_rtl ? 1.0 : -1.0),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): const _NudgeIntent(-1),
+        const SingleActivator(LogicalKeyboardKey.pageUp): const _NudgeIntent(5),
+        const SingleActivator(LogicalKeyboardKey.pageDown): const _NudgeIntent(-5),
+        const SingleActivator(LogicalKeyboardKey.home): const _JumpIntent(0),
+        const SingleActivator(LogicalKeyboardKey.end): const _JumpIntent(1),
       },
       actions: <Type, Action<Intent>>{
         _NudgeIntent: CallbackAction<_NudgeIntent>(
@@ -320,9 +331,9 @@ class _GlassSliderState extends State<GlassSlider> with TickerProviderStateMixin
       slider: true,
       enabled: _enabled,
       label: widget.semanticLabel,
-      value: _percent(progress),
-      increasedValue: _percent(progress + _step),
-      decreasedValue: _percent(progress - _step),
+      value: _announce(progress),
+      increasedValue: _announce(progress + _step),
+      decreasedValue: _announce(progress - _step),
       onIncrease: _enabled ? () => _nudge(1) : null,
       onDecrease: _enabled ? () => _nudge(-1) : null,
       child: Opacity(opacity: _enabled ? 1 : 0.35, child: result),

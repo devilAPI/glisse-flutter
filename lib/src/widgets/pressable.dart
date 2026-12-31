@@ -219,6 +219,9 @@ class PressGlow extends StatelessWidget {
 }
 
 class _GlowPainter extends CustomPainter {
+  // One Paint for the life of the glow: it repaints as the press moves.
+  final Paint _paint = Paint();
+
   _GlowPainter(this.at, this.radius);
 
   final Offset at;
@@ -232,7 +235,7 @@ class _GlowPainter extends CustomPainter {
       stops: [0, 0.5, 1],
     ).createShader(Rect.fromCircle(center: center, radius: 240));
     final rrect = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(math.min(radius, size.shortestSide / 2)));
-    canvas.drawRRect(rrect, Paint()..shader = shader);
+    canvas.drawRRect(rrect, _paint..shader = shader);
   }
 
   @override

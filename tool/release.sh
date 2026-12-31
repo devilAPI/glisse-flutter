@@ -32,9 +32,8 @@ sed -i.bak "s/^version: .*/version: $version/" pubspec.yaml && rm pubspec.yaml.b
 
 flutter pub get > /dev/null
 dart format --output=none --set-exit-if-changed --line-length 120 lib test example/lib example/integration_test
-# Same gate as CI: errors and warnings fail, hints do not (the tree carries
-# deprecations from newer SDKs that are a separate migration).
-flutter analyze --no-fatal-infos
+# The same gate as CI: the tree has no findings at all, so hints fail too.
+flutter analyze
 flutter test
 
 # pub warns about uncommitted files, so commit the version before the dry run.

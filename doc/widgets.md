@@ -106,7 +106,7 @@ GlassRadio<String>(value: 'm', groupValue: size, semanticLabel: 'Medium', onChan
 
 ### `GlassSlider`
 
-The thumb lifts into a magnifying lens over a thicker version of the track. `divisions` snaps it to steps.
+The thumb lifts into a magnifying lens over a thicker version of the track. `divisions` snaps it to steps, and `semanticFormatter` writes the value as a screen reader says it, from "30%" to "3 of 5".
 
 ```dart
 GlassSlider(value: volume, semanticLabel: 'Volume', onChanged: (v) => setState(() => volume = v))
@@ -195,6 +195,15 @@ GlassPicker(
 
 Month, day and year wheels, or hour, minute and AM/PM wheels, on one pane. The day keeps within the month.
 
+Every word they show or announce — month names, weekday names, "Hour", "AM" — comes from the [`GlassPickerStrings`](../lib/src/foundation/strings.dart) the widget is given, English by default:
+
+```dart
+GlassDatePicker(
+  onDateTimeChanged: (d) => setState(() => date = d),
+  strings: const GlassPickerStrings(months: germanMonths, month: 'Monat', day: 'Tag', year: 'Jahr'),
+)
+```
+
 ```dart
 GlassDatePicker(initialDate: DateTime(2026, 6, 15), onDateTimeChanged: (d) => setState(() => date = d))
 ```
@@ -205,7 +214,7 @@ GlassTimePicker(use24hFormat: true, minuteInterval: 5, onDateTimeChanged: (t) =>
 
 ### `GlassCalendar`
 
-A month grid. Today is outlined, and the selected day fills with the accent. Swipe or use the chevrons to change month, and set `firstDate` and `lastDate` to bound it.
+A month grid. Today is outlined, and the selected day fills with the accent. Swipe or use the chevrons to change month, and set `firstDate` and `lastDate` to bound it. It takes the same `strings` as the pickers.
 
 ```dart
 GlassCalendar(

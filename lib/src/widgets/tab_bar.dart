@@ -17,6 +17,7 @@ class GlassTabBar<T> extends StatelessWidget {
     required this.onChanged,
     this.semanticLabel,
     this.mode = GlassMode.auto,
+    this.focusNode,
   });
 
   /// The tabs, in order.
@@ -34,6 +35,9 @@ class GlassTabBar<T> extends StatelessWidget {
   /// How the glass reads what is behind it.
   final GlassMode mode;
 
+  /// Takes keyboard focus; made for it if null.
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) => SegmentsView<T>(
     kind: SegmentsKind.tabBar,
@@ -42,5 +46,6 @@ class GlassTabBar<T> extends StatelessWidget {
     onChanged: onChanged,
     semanticLabel: semanticLabel,
     mode: mode,
+    focusNode: focusNode,
   );
 }

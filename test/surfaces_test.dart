@@ -192,10 +192,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await open(tester);
       expect(find.bySemanticsLabel('Actions'), findsOneWidget);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Delete')),
-        containsSemantics(isButton: true, hasTapAction: true),
-      );
+      expect(tester.getSemantics(find.bySemanticsLabel('Delete')), isSemantics(isButton: true, hasTapAction: true));
       handle.dispose();
     });
   });
@@ -374,11 +371,11 @@ void main() {
       await setUpGlass(tester, size: const Size(400, 600));
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(menuScene([]));
-      expect(tester.getSemantics(find.text('Photo')), containsSemantics(hasLongPressAction: true));
+      expect(tester.getSemantics(find.text('Photo')), isSemantics(hasLongPressAction: true));
       await tester.longPress(find.text('Photo'));
       await settle(tester);
       expect(find.bySemanticsLabel('Menu'), findsOneWidget);
-      expect(tester.getSemantics(find.text('Copy')), containsSemantics(isButton: true, hasTapAction: true));
+      expect(tester.getSemantics(find.text('Copy')), isSemantics(isButton: true, hasTapAction: true));
       handle.dispose();
     });
   });
@@ -541,7 +538,7 @@ void main() {
       expect(taps, 1);
       expect(
         tester.getSemantics(find.byType(GlassCard)),
-        containsSemantics(isButton: true, hasTapAction: true, isFocusable: true),
+        isSemantics(isButton: true, hasTapAction: true, isFocusable: true),
       );
       focus.requestFocus();
       await tester.pump();
@@ -557,7 +554,7 @@ void main() {
       await tester.pumpWidget(
         scene(const SizedBox(width: 300, child: GlassCard(title: Text('Battery'), child: Text('82%')))),
       );
-      expect(tester.getSemantics(find.byType(GlassCard)), isNot(containsSemantics(isButton: true)));
+      expect(tester.getSemantics(find.byType(GlassCard)), isNot(isSemantics(isButton: true)));
       expect(find.text('Battery'), findsOneWidget);
       handle.dispose();
     });
@@ -641,11 +638,11 @@ void main() {
       expect(find.text('Body'), findsOneWidget);
       expect(
         tester.getSemantics(find.text('Notes')),
-        containsSemantics(isButton: true, hasExpandedState: true, isExpanded: true, hasTapAction: true),
+        isSemantics(isButton: true, hasExpandedState: true, isExpanded: true, hasTapAction: true),
       );
       await tester.tap(find.text('Notes'));
       await settle(tester);
-      expect(tester.getSemantics(find.text('Notes')), containsSemantics(hasExpandedState: true, isExpanded: false));
+      expect(tester.getSemantics(find.text('Notes')), isSemantics(hasExpandedState: true, isExpanded: false));
       handle.dispose();
     });
 

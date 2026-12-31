@@ -746,9 +746,9 @@ void main() {
         MaterialApp(
           home: GlassTheme(
             data: GlassThemeData.light(),
-            child: GlassBackdrop(
-              background: const ColoredBox(color: Color(0xFF3366FF)),
-              child: const Stack(
+            child: const GlassBackdrop(
+              background: ColoredBox(color: Color(0xFF3366FF)),
+              child: Stack(
                 children: [
                   Positioned(left: 8, top: 8, child: Glass(width: 784, height: 48)),
                   Positioned(right: 16, bottom: 16, child: Glass(width: 120, height: 48)),

@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../foundation/strings.dart';
 import '../foundation/theme.dart';
 import '../rendering/liquid_glass.dart';
 import 'control_utils.dart';
@@ -12,22 +13,6 @@ import 'control_utils.dart';
 const double _itemExtent = 32;
 const double _defaultHeight = 216;
 const Duration _nudgeDuration = Duration(milliseconds: 220);
-
-/// The English month names a [GlassDatePicker] shows.
-const List<String> glassMonthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 /// An iOS wheel picker: rows on a turning drum that fade towards its edges,
 /// the chosen one resting on a glass band across the middle.
@@ -96,10 +81,14 @@ class GlassPicker extends StatefulWidget {
 class _GlassPickerState extends State<GlassPicker> {
   FixedExtentScrollController? _ownController;
 
-  FixedExtentScrollController get _controller =>
-      widget.controller ?? (_ownController ??= FixedExtentScrollController(initialItem: widget.initialItem));
-
   int get _count => widget.items?.length ?? widget.children!.length;
+
+  /// [item], or the last row there is, so a short list can't point the wheel
+  /// past its end.
+  int _rowOf(int item) => math.min(math.max(item, 0), math.max(_count - 1, 0));
+
+  FixedExtentScrollController get _controller =>
+      widget.controller ?? (_ownController ??= FixedExtentScrollController(initialItem: _rowOf(widget.initialItem)));
 
   @override
   void didUpdateWidget(GlassPicker oldWidget) {
@@ -116,7 +105,7 @@ class _GlassPickerState extends State<GlassPicker> {
         oldWidget.initialItem != widget.initialItem &&
         _ownController != null &&
         _ownController!.hasClients) {
-      _ownController!.jumpToItem(widget.initialItem);
+      _ownController!.jumpToItem(_rowOf(widget.initialItem));
     }
   }
 
@@ -502,6 +491,7 @@ class GlassDatePicker extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.strings = const GlassPickerStrings(),
   }) : assert(minimumYear <= maximumYear);
 
   /// The date shown first; today if not given. Its time of day is kept.
@@ -530,6 +520,9 @@ class GlassDatePicker extends StatefulWidget {
 
   /// Whether it takes focus when first built.
   final bool autofocus;
+
+  /// The month names and wheel labels. English by default.
+  final GlassPickerStrings strings;
 
   @override
   State<GlassDatePicker> createState() => _GlassDatePickerState();
@@ -619,9 +612,9 @@ class _GlassDatePickerState extends State<GlassDatePicker> {
               looping: true,
               enabled: _enabled,
               onSelected: _monthChanged,
-              itemBuilder: (context, index) => Text(glassMonthNames[index]),
-              semanticLabel: 'Month',
-              semanticValue: (index) => glassMonthNames[index],
+              itemBuilder: (context, index) => Text(widget.strings.months[index]),
+              semanticLabel: widget.strings.month,
+              semanticValue: (index) => widget.strings.months[index],
               focusNode: widget.focusNode,
               autofocus: widget.autofocus,
             ),
@@ -638,7 +631,7 @@ class _GlassDatePickerState extends State<GlassDatePicker> {
               itemBuilder:
                   (context, index) =>
                       Text('${index + 1}', style: index + 1 > days ? TextStyle(color: theme.muted) : null),
-              semanticLabel: 'Day',
+              semanticLabel: widget.strings.day,
               semanticValue: (index) => '${math.min(index + 1, days)}',
             ),
           ),
@@ -650,7 +643,7 @@ class _GlassDatePickerState extends State<GlassDatePicker> {
               enabled: _enabled,
               onSelected: _yearChanged,
               itemBuilder: (context, index) => Text('${widget.minimumYear + index}'),
-              semanticLabel: 'Year',
+              semanticLabel: widget.strings.year,
               semanticValue: (index) => '${widget.minimumYear + index}',
             ),
           ),
@@ -676,6 +669,7 @@ class GlassTimePicker extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.strings = const GlassPickerStrings(),
   }) : assert(minuteInterval > 0 && 60 % minuteInterval == 0, 'minuteInterval must divide 60.');
 
   /// The time shown first; now if not given. Its date is kept.
@@ -705,6 +699,10 @@ class GlassTimePicker extends StatefulWidget {
 
   /// Whether it takes focus when first built.
   final bool autofocus;
+
+  /// The wheel labels and the words for the two halves of the day, "AM" and
+  /// "PM" in English.
+  final GlassPickerStrings strings;
 
   @override
   State<GlassTimePicker> createState() => _GlassTimePickerState();
@@ -803,7 +801,7 @@ class _GlassTimePickerState extends State<GlassTimePicker> {
             enabled: _enabled,
             onSelected: _hourChanged,
             itemBuilder: (context, index) => Text(_hourLabel(index)),
-            semanticLabel: 'Hour',
+            semanticLabel: widget.strings.hour,
             semanticValue: _hourLabel,
             focusNode: widget.focusNode,
             autofocus: widget.autofocus,
@@ -818,7 +816,7 @@ class _GlassTimePickerState extends State<GlassTimePicker> {
             enabled: _enabled,
             onSelected: _minuteChanged,
             itemBuilder: (context, index) => Text(_two(index * widget.minuteInterval)),
-            semanticLabel: 'Minute',
+            semanticLabel: widget.strings.minute,
             semanticValue: (index) => _two(index * widget.minuteInterval),
           ),
         ),
@@ -830,9 +828,9 @@ class _GlassTimePickerState extends State<GlassTimePicker> {
               itemCount: 2,
               enabled: _enabled,
               onSelected: _periodChanged,
-              itemBuilder: (context, index) => Text(index == 0 ? 'AM' : 'PM'),
-              semanticLabel: 'AM or PM',
-              semanticValue: (index) => index == 0 ? 'AM' : 'PM',
+              itemBuilder: (context, index) => Text(widget.strings.halfOfDay(index == 1)),
+              semanticLabel: widget.strings.period,
+              semanticValue: (index) => widget.strings.halfOfDay(index == 1),
             ),
           ),
       ],

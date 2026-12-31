@@ -510,6 +510,9 @@ class RenderGlassCapture extends RenderProxyBox {
     if (!GlassShaders.canRecordImages) return;
     final layer = this.layer;
     if (layer is! OffsetLayer || !layer.attached) return;
+    // A platform view (a map, a web view, a video) can't be read back: the
+    // copy would be a hole where it is, so glass frosts the live page instead.
+    if (!layer.supportsRasterization()) return;
     final watch = Stopwatch()..start();
     try {
       _capturing = true;

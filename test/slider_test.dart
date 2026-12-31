@@ -124,7 +124,7 @@ void main() {
     );
     expect(
       tester.getSemantics(find.byType(GlassSlider)),
-      containsSemantics(
+      isSemantics(
         label: 'Volume',
         value: '30%',
         increasedValue: '35%',
@@ -134,6 +134,38 @@ void main() {
         hasIncreaseAction: true,
         hasDecreaseAction: true,
         hasTapAction: false,
+      ),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a formatter writes the value assistive technology reads', (tester) async {
+    await setUpGlass(tester);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      scene(
+        SizedBox(
+          width: 236,
+          child: GlassSlider(
+            value: 3,
+            min: 0,
+            max: 10,
+            divisions: 10,
+            onChanged: (_) {},
+            semanticLabel: 'Rating',
+            semanticFormatter: (value) => '${value.round()} of 10',
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byType(GlassSlider)),
+      isSemantics(
+        label: 'Rating',
+        value: '3 of 10',
+        increasedValue: '4 of 10',
+        decreasedValue: '2 of 10',
+        isSlider: true,
       ),
     );
     handle.dispose();

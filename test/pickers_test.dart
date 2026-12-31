@@ -251,7 +251,7 @@ void main() {
       final startNode = tester.getSemantics(find.bySemanticsLabel('Start'));
       expect(
         startNode,
-        containsSemantics(
+        isSemantics(
           label: 'Start',
           value: '20%',
           increasedValue: '25%',
@@ -263,7 +263,7 @@ void main() {
       );
       expect(
         tester.getSemantics(find.bySemanticsLabel('End')),
-        containsSemantics(label: 'End', value: '60%', isSlider: true, hasIncreaseAction: true),
+        isSemantics(label: 'End', value: '60%', isSlider: true, hasIncreaseAction: true),
       );
       tester.semantics.increase(find.semantics.byLabel('Start'));
       await tester.pump();
@@ -277,7 +277,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(scene(_range(() => const GlassRange(0.5, 0.5), (_) {})));
       final start = tester.getSemantics(find.bySemanticsLabel('Start'));
-      expect(start, containsSemantics(hasIncreaseAction: false, hasDecreaseAction: true));
+      expect(start, isSemantics(hasIncreaseAction: false, hasDecreaseAction: true));
       handle.dispose();
     });
 
@@ -500,7 +500,7 @@ void main() {
       final node = tester.getSemantics(find.bySemanticsLabel('Fruit'));
       expect(
         node,
-        containsSemantics(
+        isSemantics(
           label: 'Fruit',
           value: 'Cherry',
           increasedValue: 'Grape',
@@ -512,7 +512,7 @@ void main() {
       tester.semantics.increase(find.semantics.byLabel('Fruit'));
       await settle(tester);
       expect(selected, 3);
-      expect(tester.getSemantics(find.bySemanticsLabel('Fruit')), containsSemantics(value: 'Grape'));
+      expect(tester.getSemantics(find.bySemanticsLabel('Fruit')), isSemantics(value: 'Grape'));
       handle.dispose();
     });
 
@@ -537,6 +537,26 @@ void main() {
         await settle(tester);
         expect(tester.takeException(), isNull);
       }
+    });
+
+    testWidgets('a first row past the end lands on the last one', (tester) async {
+      await setUpGlass(tester);
+      _recordHaptics(tester);
+      int? selected;
+      await tester.pumpWidget(
+        scene(
+          SizedBox(
+            width: 200,
+            child: GlassPicker(items: const ['A', 'B'], initialItem: 5, onSelectedItemChanged: (i) => selected = i),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      final wheel = tester.widget<ListWheelScrollView>(find.byType(ListWheelScrollView)).controller!;
+      expect((wheel as FixedExtentScrollController).selectedItem, 1);
+      expect(find.text('B'), findsOneWidget);
+      expect(selected, isNull, reason: 'nothing was turned, so nothing is reported');
     });
 
     testWidgets('takes widgets as rows', (tester) async {
@@ -624,15 +644,41 @@ void main() {
       expect(dates, isEmpty);
     });
 
+    testWidgets('the words are yours to localize', (tester) async {
+      await setUpGlass(tester, size: const Size(400, 400));
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        scene(
+          GlassDatePicker(
+            initialDate: DateTime(2024, 7, 4),
+            onDateTimeChanged: (_) {},
+            strings: const GlassPickerStrings(
+              months: [
+                'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', //
+                'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+              ],
+              month: 'Monat',
+              day: 'Tag',
+              year: 'Jahr',
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSemantics(find.bySemanticsLabel('Monat')), isSemantics(value: 'Juli'));
+      expect(tester.getSemantics(find.bySemanticsLabel('Tag')), isSemantics(value: '4'));
+      expect(tester.getSemantics(find.bySemanticsLabel('Jahr')), isSemantics(value: '2024'));
+      handle.dispose();
+    });
+
     testWidgets('each wheel is described', (tester) async {
       await setUpGlass(tester, size: const Size(400, 400));
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         scene(GlassDatePicker(initialDate: DateTime(2024, 7, 4), semanticLabel: 'Birthday', onDateTimeChanged: (_) {})),
       );
-      expect(tester.getSemantics(find.bySemanticsLabel('Month')), containsSemantics(value: 'July'));
-      expect(tester.getSemantics(find.bySemanticsLabel('Day')), containsSemantics(value: '4'));
-      expect(tester.getSemantics(find.bySemanticsLabel('Year')), containsSemantics(value: '2024'));
+      expect(tester.getSemantics(find.bySemanticsLabel('Month')), isSemantics(value: 'July'));
+      expect(tester.getSemantics(find.bySemanticsLabel('Day')), isSemantics(value: '4'));
+      expect(tester.getSemantics(find.bySemanticsLabel('Year')), isSemantics(value: '2024'));
       expect(find.bySemanticsLabel('Birthday'), findsOneWidget);
       handle.dispose();
     });
@@ -792,7 +838,7 @@ void main() {
       expect(value, 2);
       expect(
         tester.getSemantics(find.byType(GlassRating)),
-        containsSemantics(value: '2 of 5 stars', hasIncreaseAction: false, hasDecreaseAction: false),
+        isSemantics(value: '2 of 5 stars', hasIncreaseAction: false, hasDecreaseAction: false),
       );
       handle.dispose();
     });
@@ -832,7 +878,7 @@ void main() {
       final node = tester.getSemantics(find.byType(GlassRating));
       expect(
         node,
-        containsSemantics(
+        isSemantics(
           label: 'Rating',
           value: '3 of 5 stars',
           increasedValue: '4 of 5 stars',
@@ -979,7 +1025,7 @@ void main() {
       await tester.pumpWidget(scene(const GlassPinField(semanticLabel: 'Verification code')));
       expect(
         tester.getSemantics(find.byType(EditableText)),
-        containsSemantics(label: 'Verification code', isTextField: true),
+        isSemantics(label: 'Verification code', isTextField: true),
       );
       handle.dispose();
     });

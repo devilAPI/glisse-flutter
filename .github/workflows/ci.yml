@@ -25,7 +25,7 @@ jobs:
       # deprecations from newer SDKs (hasFlag, containsSemantics and friends)
       # and 9 const hints, all info. Migrating them is its own change, not
       # something to fold into a release.
-      - run: flutter analyze --no-fatal-infos
+      - run: flutter analyze
       - run: flutter test
       - name: Build the gallery for the web
         working-directory: example

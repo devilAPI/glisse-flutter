@@ -21,7 +21,7 @@ void main() {
     await tester.tap(find.text('Go'), warnIfMissed: false);
     await settle(tester);
     // The button must say it is disabled, or it is only visually dim.
-    expect(tester.getSemantics(find.text('Go')), isNot(containsSemantics(isEnabled: true)));
+    expect(tester.getSemantics(find.text('Go')), isNot(isSemantics(isEnabled: true)));
     handle.dispose();
   });
 

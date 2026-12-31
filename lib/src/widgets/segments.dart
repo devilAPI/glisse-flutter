@@ -127,6 +127,7 @@ class SegmentsView<T> extends StatefulWidget {
     required this.onChanged,
     this.semanticLabel,
     this.mode = GlassMode.auto,
+    this.focusNode,
   });
 
   /// Which of the two to draw.
@@ -146,6 +147,9 @@ class SegmentsView<T> extends StatefulWidget {
 
   /// How the glass reads what's behind it.
   final GlassMode mode;
+
+  /// Takes keyboard focus; made for it if null.
+  final FocusNode? focusNode;
 
   @override
   State<SegmentsView<T>> createState() => _SegmentsViewState<T>();
@@ -610,6 +614,7 @@ class _SegmentsViewState<T> extends State<SegmentsView<T>> with TickerProviderSt
       label: widget.semanticLabel,
       explicitChildNodes: true,
       child: FocusableActionDetector(
+        focusNode: widget.focusNode,
         enabled: _enabled,
         mouseCursor: _enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         onShowFocusHighlight: (value) => setState(() => _focused = value),
@@ -653,6 +658,13 @@ class _SegmentsPainter<T> extends CustomPainter {
   final List<GlassSegment<T>> items;
 
   bool get segmented => state._segmented;
+
+  // The painter repaints as the selection moves; these two serve every frame.
+  final Paint _pillPaint = Paint();
+  final Paint _ringPaint =
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
 
   /// The colour labels show under the selection.
   Color get selectedColor => segmented ? theme.segmentLabel : (state._icons ? theme.fill : theme.foreground);
@@ -861,7 +873,7 @@ class _SegmentsPainter<T> extends CustomPainter {
       if (!segmented) {
         final rest = (1 - lift / _under).clamp(0.0, 1.0);
         final pill = theme.selection;
-        if (rest > 0) canvas.drawRRect(lensRRect, Paint()..color = pill.withValues(alpha: pill.a * rest));
+        if (rest > 0) canvas.drawRRect(lensRRect, _pillPaint..color = pill.withValues(alpha: pill.a * rest));
       }
       if (!rimUnder) paintRim();
     }
@@ -871,13 +883,7 @@ class _SegmentsPainter<T> extends CustomPainter {
     if (focused && state.widget.items.isNotEmpty) {
       final index = active < 0 ? 0 : active;
       final slot = Rect.fromLTWH(m.inset + index * m.tabWidth, m.inset, m.tabWidth, m.tabHeight);
-      canvas.drawRRect(
-        roundedRect(slot, m.tabHeight / 2).deflate(1),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = theme.ring,
-      );
+      canvas.drawRRect(roundedRect(slot, m.tabHeight / 2).deflate(1), _ringPaint..color = theme.ring);
     }
   }
 

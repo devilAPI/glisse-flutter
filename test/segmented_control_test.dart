@@ -30,6 +30,23 @@ Widget _control({String? initial = 'day', void Function(String)? onChanged, bool
 }
 
 void main() {
+  testWidgets('takes the focus node it is given', (tester) async {
+    await setUpGlass(tester);
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await tester.pumpWidget(
+      scene(GlassSegmentedControl<String>(segments: _segments, value: 'day', onChanged: (_) {}, focusNode: node)),
+    );
+    node.requestFocus();
+    await tester.pump();
+    expect(node.hasFocus, isTrue);
+    // The arrows move the selection from the node's focus, as on a desktop.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await settle(tester);
+    expect(node.hasFocus, isTrue);
+    expect(find.bySemanticsLabel('Week'), findsOne);
+  });
+
   testWidgets('is sized as iOS: 84 by 32 a segment', (tester) async {
     await setUpGlass(tester);
     await tester.pumpWidget(scene(_control()));

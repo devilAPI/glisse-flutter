@@ -132,6 +132,25 @@ void main() {
       expect(find.text('Sheet body'), findsNothing);
     });
 
+    testWidgets('a third of a short sheet is a third of the sheet, not the screen', (tester) async {
+      await setUpGlass(tester, size: const Size(400, 600));
+      await tester.pumpWidget(
+        opener(
+          (context) => showGlassSheet<void>(
+            context: context,
+            builder: (context) => const SizedBox(height: 200, child: Center(child: Text('Sheet body'))),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await settle(tester);
+      // 80px is 40% of the 200px sheet, and a seventh of the 600px screen:
+      // measured against the screen it would never be enough to dismiss.
+      await tester.drag(find.text('Sheet body'), const Offset(0, 80));
+      await settle(tester);
+      expect(find.text('Sheet body'), findsNothing);
+    });
+
     testWidgets('a tap above it dismisses it', (tester) async {
       await setUpGlass(tester, size: const Size(400, 600));
       await tester.pumpWidget(

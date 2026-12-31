@@ -1,6 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/rendering.dart' show SemanticsFlag;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glisse_flutter/glisse_flutter.dart';
 
@@ -97,7 +98,7 @@ void main() {
     await settle(tester);
     expect(group, 'b');
     final semantics = tester.getSemantics(find.byKey(const Key('b')));
-    expect(semantics.hasFlag(SemanticsFlag.isChecked), isTrue);
+    expect(semantics.flagsCollection.isChecked, ui.CheckedState.isTrue);
   });
 
   group('GlassStepper', () {
@@ -175,6 +176,30 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp('^Remove')));
     await settle(tester);
     expect(deleted, isTrue);
+    expect(selected, isTrue);
+  });
+
+  testWidgets('a chip takes a press a little above and below its capsule', (tester) async {
+    await setUpGlass(tester);
+    var selected = false;
+    await tester.pumpWidget(
+      scene(
+        Center(
+          child: StatefulBuilder(
+            builder:
+                (context, setState) => GlassChip(
+                  label: const Text('Photos'),
+                  selected: selected,
+                  onSelected: (v) => setState(() => selected = v),
+                ),
+          ),
+        ),
+      ),
+    );
+    final box = tester.getRect(find.byType(GlassChip));
+    // 6px over the top edge: past the 32px capsule, inside the 48px target.
+    await tester.tapAt(Offset(box.center.dx, box.top - 6));
+    await settle(tester);
     expect(selected, isTrue);
   });
 

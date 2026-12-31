@@ -2,6 +2,7 @@
 library;
 
 export 'src/foundation/spring.dart' show GlassSpring;
+export 'src/foundation/strings.dart' show GlassPickerStrings, glassMonthNames, glassWeekdayNames;
 export 'src/foundation/theme.dart';
 export 'src/rendering/backdrop.dart' show GlassBackdrop, GlassBackdropController;
 export 'src/rendering/lens.dart' show GlassShaders, LensSpec, LensLight, LensRim;
@@ -45,6 +46,6 @@ export 'src/widgets/swatches.dart' show GlassColorSwatches;
 export 'src/widgets/knob.dart' show GlassKnob;
 export 'src/widgets/calendar.dart' show GlassCalendar;
 export 'src/widgets/range_slider.dart' show GlassRange, GlassRangeSlider;
-export 'src/widgets/picker.dart' show GlassDatePicker, GlassPicker, GlassTimePicker, glassMonthNames;
+export 'src/widgets/picker.dart' show GlassDatePicker, GlassPicker, GlassTimePicker;
 export 'src/widgets/rating.dart' show GlassRating, glassRatingAmber;
 export 'src/widgets/pin_field.dart' show GlassPinField;

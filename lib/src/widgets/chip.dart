@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../foundation/theme.dart';
+import '../rendering/hit_padding.dart';
 import '../rendering/liquid_glass.dart';
 import 'button.dart';
 import 'control_utils.dart';
@@ -92,8 +93,7 @@ class _GlassChipState extends State<GlassChip> {
       // Named once, on the chip itself, so the remove button beside it
       // doesn't split the name from the chip.
       if (name != null) ExcludeSemantics(child: widget.label) else widget.label,
-      if (widget.onDeleted != null) ...[
-        const SizedBox(width: 4),
+      if (widget.onDeleted != null)
         Semantics(
           container: true,
           button: true,
@@ -101,14 +101,21 @@ class _GlassChipState extends State<GlassChip> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.enabled ? widget.onDeleted : null,
+            // The gap before the cross takes touches too: the whole strip it
+            // sits in is the button, without moving a pixel of it.
             child: SizedBox(
-              width: 24,
+              width: 28,
               height: _height,
-              child: Center(child: GlassGlyph.clear(color: ink.withValues(alpha: ink.a * 0.7), size: 12)),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: GlassGlyph.clear(color: ink.withValues(alpha: ink.a * 0.7), size: 12),
+                ),
+              ),
             ),
           ),
         ),
-      ],
     ];
 
     Widget chip = TweenAnimationBuilder<Color?>(
@@ -154,7 +161,7 @@ class _GlassChipState extends State<GlassChip> {
         child: chip,
       ),
     );
-    return Semantics(
+    final semantics = Semantics(
       label: name,
       button: widget.onSelected != null,
       selected: widget.selected,
@@ -168,5 +175,8 @@ class _GlassChipState extends State<GlassChip> {
         child: Opacity(opacity: widget.enabled ? 1 : 0.35, child: chip),
       ),
     );
+    // A 32px capsule is a small thing to hit: it takes touches 8px above and
+    // below as well, where the layout leaves the room.
+    return HitPadding(padding: const EdgeInsets.symmetric(vertical: 8), child: semantics);
   }
 }
