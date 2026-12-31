@@ -23,6 +23,21 @@ flutter analyze
 flutter test
 ```
 
+`dart_test.yaml` holds `concurrency: 2`. These tests are allocation-bound: each
+tester rasterises the glass stack frame after frame, and one tester on its own
+was measured passing 800 MB. Twelve of them at once is enough to exhaust the
+machine and freeze the desktop, so the suite runs two at a time — a few
+seconds of wall time for not having to reboot.
+
+Where memory is tight, fence the run as well: a tester that grows past the limit
+is then killed inside the scope rather than by the kernel picking a victim on
+your desktop.
+
+```sh
+tool/fenced.sh flutter test            # systemd-run scope, MemoryMax=8G, no swap
+tool/fenced.sh tool/rss_watch.sh flutter test   # and sample each tester's RSS
+```
+
 If you changed how something looks, re-render the goldens with `flutter test --update-goldens`. Look at the PNGs in `test/goldens/` before you commit them. They render with real Roboto when your Flutter SDK has it, so they show what users will see.
 
 The integration tour drives the real gallery on a desktop engine:

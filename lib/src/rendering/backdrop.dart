@@ -128,7 +128,10 @@ class GlassBackdropController extends ChangeNotifier {
   // Frosted versions of the copy, by the copy and its blur in quarter logical
   // px. Keyed by the copy too, so a backdrop copied in several parts frosts
   // each part rather than only the first.
-  final Map<(ui.Image, int), ui.Image> _frosted = {};
+  // Least recently used first: a hit moves its entry to the end, and an
+  // overflow takes the first. A plain map would evict by insertion order and
+  // throw away the frost a paint is about to ask for again.
+  final Map<(ui.Image, int), ui.Image> _frosted = <(ui.Image, int), ui.Image>{};
   // Frosts that cost more than a frame, and whether that has happened often
   // enough to stop trying: see [frosted].
   int _dearFrosts = 0;
@@ -215,8 +218,8 @@ class GlassBackdropController extends ChangeNotifier {
     final image = of ?? this.image;
     if (image == null || sigma < 0.25) return image;
     final key = (image, (sigma * 4).round());
-    final hit = _frosted[key];
-    if (hit != null) return hit;
+    final hit = _frosted.remove(key);
+    if (hit != null) return _frosted[key] = hit;
     if (_frostTooDear) return image;
     // One out, not all: the key holds the copy as well as the blur, so a
     // backdrop in several parts, each frosted at a few strengths, fills the
@@ -224,8 +227,8 @@ class GlassBackdropController extends ChangeNotifier {
     // paint — a readback each, on the web — which is the cost this exists to
     // avoid.
     if (_frosted.length >= 12) {
-      final oldest = _frosted.keys.first;
-      _frosted.remove(oldest)?.dispose();
+      final stale = _frosted.keys.first;
+      _frosted.remove(stale)?.dispose();
     }
     final watch = Stopwatch()..start();
     final deviation = key.$2 / 4 * _ratio;

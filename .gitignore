@@ -34,3 +34,7 @@ test/failures/
 
 # Frame captures from test/gif_capture.dart.
 gif_frames/
+
+# Tool dependencies (tool/package.json, for tool/bench_web.js).
+tool/node_modules/
+tool/package-lock.json

@@ -1,0 +1,10 @@
+# Two testers at a time, not one per core.
+#
+# These tests are allocation-bound, not CPU-bound: each one rasterises the
+# glass stack frame after frame, and a tester that renders a 400x300 view at
+# pixel ratio 2 was measured growing past several GiB on its own. Twelve of
+# them at once (the default here, one per core) is what takes the machine down:
+# the kernel finds no free memory, thrashes swap and freezes the desktop until
+# it picks a victim. Two costs a few seconds of wall time and stays far from
+# the ceiling.
+concurrency: 2
