@@ -1,3 +1,34 @@
+## 0.6.2
+
+### Everywhere
+
+* **Glass on Impeller no longer keeps the lens where it first drew.** A pane in `backdropFilter` mode — every piece of glass with no `GlassBackdrop` copy above it, which on iOS and Android is most standalone glass — kept one `ImageFilter.shader` for its lifetime and rewrote the shader's uniforms each frame. The engine copies those uniforms when the filter is first built, so the lens stayed at the position, size, corner radius and press depth it had on that first frame while the pane scrolled, resized or animated. The filter is now made once a frame; glass that has not moved still costs nothing extra, as the layer skips work when the copies are equal.
+* **The tab bar and segmented control follow the system text size.** Their labels are painted by hand, and nothing in the package read `textScaler`, so at 200% text size every other label grew and these stayed at 10 to 14px.
+* **Dock items work with a screen reader.** Each announced itself as a button with no action: `excludeSemantics` dropped the gesture detector's node and the outer node set none, so VoiceOver and TalkBack offered a button that did nothing.
+* **A checkbox in the mixed state is no longer announced as unchecked as well.** Tristate null now reports `checked: null`.
+
+### Text direction and input
+
+* **The slider's thumb follows its own RTL maths.** It mirrored touches and arrow keys but not the painted position, so in a right-to-left page dragging right lowered the value while the thumb moved the other way, and a tap at the right end selected the minimum.
+
+### Fixes
+
+* A backdrop copied in parts no longer re-frosts every part on every paint: the frost cache evicted the whole map at its cap, while the key had grown to hold the copy as well as the blur.
+* The fallback for browsers where frosting costs a frame no longer latches on the first two slow frosts and stays off forever; a cheap frost clears the strikes.
+* Parts already recorded are let go when a later part of the same copy throws, instead of leaking a whole region of device pixels each time.
+* A shader that fails to load is no longer retried twice on every paint, which also stopped `GlassShaders.error` being blanked so an app could never read why glass frosts.
+* A cancelled drag no longer leaves a toast, banner or sheet stuck on screen, or a sheet parked half-dragged.
+* The stepper's auto-repeat stops at the limit instead of re-arming itself every 40ms while the button is held there.
+* `GlassSpring.tune(0, 0)` jumps instead of starting a ticker that can never settle, and `stop()` notifies listeners that `isMoving` changed.
+* `spokes: 1` on the activity indicator is rejected instead of dividing by zero in paint.
+* Pickers report a new selection inside their own layout guard, so the date and time pickers no longer risk `setState` during layout.
+* `GlassThemeData.copyWith` can clear its five nullable overrides; passing null was indistinguishable from leaving them alone.
+
+### Packaging
+
+* `test/` no longer ships without the goldens it needs: the published package could not run its own tests.
+* `doc/*.gif` and the generated `gif_frames/` are ignored, and the release script uses the same analyzer gate as CI.
+
 ## 0.6.1
 
 ### Requirements
